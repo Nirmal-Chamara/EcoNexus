@@ -2,18 +2,18 @@ import { beforeEach, expect, jest, test } from '@jest/globals';
 import type * as StorageModule from '../services/tokenStorage';
 
 const disk = new Map<string, string>();
-const mockGet = jest.fn(async (key: string) => disk.get(key) ?? null);
-const mockSet = jest.fn(async (key: string, value: string) => {
+const mockGet = jest.fn(async (key: string, ..._rest: any[]) => disk.get(key) ?? null);
+const mockSet = jest.fn(async (key: string, value: string, ..._rest: any[]) => {
   disk.set(key, value);
 });
-const mockDelete = jest.fn(async (key: string) => {
+const mockDelete = jest.fn(async (key: string, ..._rest: any[]) => {
   disk.delete(key);
 });
 jest.mock('expo-secure-store', () => ({
   WHEN_UNLOCKED_THIS_DEVICE_ONLY: 7,
-  getItemAsync: (...args: [string]) => mockGet(...args),
-  setItemAsync: (...args: [string, string]) => mockSet(...args),
-  deleteItemAsync: (...args: [string]) => mockDelete(...args),
+  getItemAsync: (...args: any[]) => (mockGet as any)(...args),
+  setItemAsync: (...args: any[]) => (mockSet as any)(...args),
+  deleteItemAsync: (...args: any[]) => (mockDelete as any)(...args),
 }));
 jest.mock('react-native', () => ({ Platform: { OS: 'android' } }));
 

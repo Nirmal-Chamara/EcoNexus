@@ -216,7 +216,7 @@ export default function EditProfileScreen() {
         <View style={styles.actions}>
           <Button
             title={isSaving ? 'Saving…' : 'Save Changes'}
-            onPress={handleSubmit(onSubmit)}
+            onPress={() => handleSubmit(onSubmit)()}
             loading={isSaving}
             disabled={!isDirty}
             testID="edit-profile-save-btn"

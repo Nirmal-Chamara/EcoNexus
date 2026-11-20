@@ -11,7 +11,7 @@ interface FormInputProps extends TextInputProps {
   isPassword?: boolean;
 }
 
-export const FormInput = forwardRef<TextInput, FormInputProps>(
+export const FormInput = forwardRef<any, FormInputProps>(
   ({ label, error, containerStyle, isPassword = false, ...rest }, ref) => {
     const [isVisible, setIsVisible] = useState(false);
     const [isFocused, setIsFocused] = useState(false);

@@ -393,7 +393,7 @@ export default function VerificationQueueScreen() {
               <View style={styles.footerLoader}>
                 <ActivityIndicator size="small" color="#059669" />
               </View>
-            ) : null
+            ) : undefined
           }
           refreshControl={
             <RefreshControl

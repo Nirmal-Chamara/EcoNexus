@@ -123,11 +123,11 @@ export default function RegisterScreen({ navigation, route }: Props) {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
-  const emailRef = useRef<TextInput>(null);
-  const phoneRef = useRef<TextInput>(null);
-  const passwordRef = useRef<TextInput>(null);
-  const confirmPasswordRef = useRef<TextInput>(null);
-  const organizationRef = useRef<TextInput>(null);
+  const emailRef = useRef<any>(null);
+  const phoneRef = useRef<any>(null);
+  const passwordRef = useRef<any>(null);
+  const confirmPasswordRef = useRef<any>(null);
+  const organizationRef = useRef<any>(null);
 
   const {
     control,
@@ -671,7 +671,7 @@ export default function RegisterScreen({ navigation, route }: Props) {
         <View style={styles.actions}>
           <Button
             title={step === STEPS.length - 1 ? 'Create Account' : 'Continue'}
-            onPress={step === STEPS.length - 1 ? handleSubmit(onSubmit) : nextStep}
+            onPress={step === STEPS.length - 1 ? () => handleSubmit(onSubmit)() : nextStep}
             loading={isSubmitting}
             accessibilityLabel={step === STEPS.length - 1 ? 'Create Account' : 'Continue'}
             style={styles.primaryButton}
