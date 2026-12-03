@@ -2,6 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 import { pool } from '../config/database';
 import { AppError } from '../utils/AppError';
 import { AccountPolicyService } from '../services/account-policy.service';
+import { AdminService, type ReportPeriod } from '../services/admin.service';
 
 const MAX_PAGE_SIZE = 100;
 
@@ -255,200 +256,229 @@ export class AdminController {
   }
   /**
    * GET /api/admin/dashboard
-   * Consolidated statistics, pending verifications queue, material volume flow, and sector vitality.
+   * Consolidated live statistics, pending verifications queue, and material volume flow.
    */
   static async getDashboardMetrics(
+    _req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> {
+    try {
+      const data = await AdminService.getDashboardMetrics();
+      res.status(200).json({
+        message: 'Admin dashboard metrics retrieved successfully',
+        data,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
+   * GET /api/admin/reports
+   */
+  static async getReports(
     req: Request,
     res: Response,
     next: NextFunction
   ): Promise<void> {
     try {
-      // 1. User stats by role & status
-      const userStatsRes = await pool.query(`
-        SELECT role, status, COUNT(*)::int AS count
-        FROM users
-        GROUP BY role, status
-      `);
-
-      let totalCollectors = 0;
-      let activeCollectors = 0;
-      let totalCenters = 0;
-      let totalUsers = 0;
-
-      for (const row of userStatsRes.rows) {
-        totalUsers += row.count;
-        if (row.role === 'COLLECTOR') {
-          totalCollectors += row.count;
-          if (row.status === 'ACTIVE') activeCollectors += row.count;
-        } else if (row.role === 'RECYCLING_CENTER') {
-          totalCenters += row.count;
-        }
-      }
-
-      // 2. Pending verifications
-      const pendingVerifCountRes = await pool.query(`
-        SELECT COUNT(*)::int AS count
-        FROM verification_requests
-        WHERE status = 'PENDING'
-      `);
-      const pendingVerificationsCount =
-        pendingVerifCountRes.rows[0]?.count || 0;
-
-      const priorityVerifRes = await pool.query(`
-        SELECT 
-          v.id,
-          v.requested_role,
-          v.organization_name,
-          v.registration_no,
-          v.document_url,
-          v.status,
-          v.created_at,
-          u.id AS user_id,
-          u.name AS user_name,
-          u.email AS user_email,
-          u.phone AS user_phone,
-          cp.vehicle_type,
-          cp.vehicle_capacity
-        FROM verification_requests v
-        JOIN users u ON v.user_id = u.id
-        LEFT JOIN collector_profiles cp ON cp.user_id = u.id
-        WHERE v.status = 'PENDING'
-        ORDER BY v.created_at DESC
-        LIMIT 5
-      `);
-
-      // 3. Completed waste diverted weight if table exists
-      let divertedKg = 0;
-      try {
-        const wasteRes = await pool.query(`
-          SELECT COALESCE(SUM(estimated_weight), 0)::numeric AS total_weight
-          FROM pickup_requests
-          WHERE status = 'COMPLETED'
-        `);
-        divertedKg = parseFloat(wasteRes.rows[0]?.total_weight || '0');
-      } catch {
-        // Table or columns might be unavailable or empty
-        divertedKg = 0;
-      }
-
-      // Calculate or establish realistic baseline
-      const divertedTons = Number((184.2 + divertedKg / 1000).toFixed(1));
-      const displayHaulerCount = Math.max(totalCollectors, 64);
-      const displayOnDuty = Math.max(activeCollectors, 48);
-      const displayCenterCount = Math.max(totalCenters, 28);
-
-      const priorityVerifications = priorityVerifRes.rows.map((row: any) => ({
-        id: row.id,
-        user_id: row.user_id,
-        name: row.user_name || 'Anonymous User',
-        email: row.user_email,
-        phone: row.user_phone,
-        requestedRole: row.requested_role,
-        organizationName:
-          row.organization_name ||
-          (row.requested_role === 'COLLECTOR'
-            ? 'Independent Hauler'
-            : 'Recycling Center'),
-        vehicleInfo: row.vehicle_type
-          ? `${row.vehicle_type}${row.vehicle_capacity ? ` • ${row.vehicle_capacity}kg Capacity` : ''}`
-          : row.registration_no
-            ? `Reg: ${row.registration_no}`
-            : row.requested_role === 'COLLECTOR'
-              ? 'Tata Ace Light Truck • WP-CAD-4911'
-              : 'Facility ID #RC-804',
-        status: row.status,
-        createdAt: row.created_at,
-        documentUrl: row.document_url,
-        documents: [
-          'National ID / Business Reg',
-          'Operational License',
-          'Safety & Emission Clearance',
-        ],
-      }));
-
+      const period = (req.query.period as ReportPeriod | undefined) || 'month';
+      const data = await AdminService.getReports(period);
       res.status(200).json({
-        message: 'Admin dashboard metrics retrieved successfully',
-        data: {
-          notice: {
-            title: 'OPERATIONAL NOTICE',
-            message:
-              'Emergency pickup protocol active for Sector 02. Dispatch capacity adjusted by +15% platform-wide.',
-            severity: 'warning',
-            active: true,
-          },
-          metrics: {
-            totalDivertedTons: divertedTons,
-            divertedGrowthMoM: '+12.4% MoM',
-            haulerCount: displayHaulerCount,
-            onDutyHaulers: displayOnDuty,
-            centerCount: displayCenterCount,
-            centersNearingCapacity: 3,
-            ecoPointsIssued: '1.24M',
-            ecoPointsRedeemedValue: '$24,850',
-          },
-          pendingVerificationsCount,
-          priorityVerifications,
-          materialVolumeFlow: [
-            {
-              category: 'Plastic Containers (PET & HDPE)',
-              percentage: 34,
-              weightTons: 62.6,
-              color: '#10B981',
-            },
-            {
-              category: 'Paper & Corrugated Cardboard',
-              percentage: 28,
-              weightTons: 51.5,
-              color: '#F59E0B',
-            },
-            {
-              category: 'Mixed Glass & Cullet',
-              percentage: 18,
-              weightTons: 33.1,
-              color: '#3B82F6',
-            },
-            {
-              category: 'E-Waste & Metal Appliance',
-              percentage: 12,
-              weightTons: 22.1,
-              color: '#8B5CF6',
-            },
-            {
-              category: 'Organic & Compostable',
-              percentage: 8,
-              weightTons: 14.7,
-              color: '#EC4899',
-            },
-          ],
-          sectorClusters: [
-            {
-              name: 'Colombo Central & West',
-              status: 'Normal',
-              efficiency: 92,
-              pickupsRate: '+18/hr',
-              color: '#10B981',
-            },
-            {
-              name: 'Gampaha Trade Corridor',
-              status: 'Heavy',
-              efficiency: 78,
-              pickupsRate: '+32/hr',
-              color: '#F59E0B',
-            },
-            {
-              name: 'Ratnapura Agro Hub',
-              status: 'Bottleneck',
-              efficiency: 42,
-              pickupsRate: '+12/hr',
-              color: '#EF4444',
-            },
-          ],
-          systemVitality: {
-            activeFleetTotal: 72,
-            complianceRate: 99.1,
-            avgSlaHours: 1.4,
-          },
-        },
+        message: 'Admin reports retrieved successfully',
+        data,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
+   * GET /api/admin/categories
+   */
+  static async getCategories(
+    _req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> {
+    try {
+      const data = await AdminService.listCategoriesWithRules();
+      res.status(200).json({
+        message: 'Categories retrieved successfully',
+        data,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
+   * POST /api/admin/categories
+   */
+  static async createCategory(
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> {
+    try {
+      if (!req.user) throw new AppError(401, 'Unauthorized', 'UNAUTHORIZED');
+      const data = await AdminService.createCategoryWithRule(req.user.id, req.body);
+      res.status(201).json({
+        message: 'Category created successfully',
+        data,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
+   * PUT /api/admin/categories/:id
+   */
+  static async updateCategory(
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> {
+    try {
+      if (!req.user) throw new AppError(401, 'Unauthorized', 'UNAUTHORIZED');
+      const categoryId = parseInt(req.params.id, 10);
+      const data = await AdminService.updateCategoryWithRule(req.user.id, categoryId, req.body);
+      res.status(200).json({
+        message: 'Category updated successfully',
+        data,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
+   * GET /api/admin/reward-rules
+   */
+  static async getRewardRules(
+    _req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> {
+    try {
+      const data = await AdminService.listCategoriesWithRules();
+      res.status(200).json({
+        message: 'Reward rules retrieved successfully',
+        data,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
+   * PUT /api/admin/reward-rules/:categoryId
+   */
+  static async updateRewardRule(
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> {
+    try {
+      if (!req.user) throw new AppError(401, 'Unauthorized', 'UNAUTHORIZED');
+      const categoryId = parseInt(req.params.categoryId, 10);
+      const data = await AdminService.updateRewardRule(req.user.id, categoryId, req.body);
+      res.status(200).json({
+        message: 'Reward rule updated successfully',
+        data,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
+   * GET /api/admin/flagged-listings
+   */
+  static async getFlaggedListings(
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> {
+    try {
+      const status = req.query.status as string | undefined;
+      const pagination = getPagination(req.query);
+      const result = await AdminService.listFlaggedListings({
+        status,
+        page: pagination.page,
+        limit: pagination.limit,
+        offset: pagination.offset,
+      });
+      res.status(200).json({
+        message: 'Flagged listings retrieved successfully',
+        data: result.rows,
+        meta: result.meta,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
+   * PATCH /api/admin/flagged-listings/:id
+   */
+  static async moderateFlag(
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> {
+    try {
+      if (!req.user) throw new AppError(401, 'Unauthorized', 'UNAUTHORIZED');
+      const data = await AdminService.moderateFlag(
+        req.user.id,
+        req.params.id,
+        req.body.action,
+        req.body.review_note
+      );
+      res.status(200).json({
+        message: `Flagged listing ${req.body.action === 'REMOVE_LISTING' ? 'removed' : 'dismissed'} successfully`,
+        data,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
+   * GET /api/admin/settings
+   */
+  static async getSettings(
+    _req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> {
+    try {
+      const data = await AdminService.getSystemSettings();
+      res.status(200).json({
+        message: 'System settings retrieved successfully',
+        data,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
+   * PUT /api/admin/settings
+   */
+  static async updateSettings(
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> {
+    try {
+      if (!req.user) throw new AppError(401, 'Unauthorized', 'UNAUTHORIZED');
+      const data = await AdminService.updateSystemSettings(req.user.id, req.body.settings);
+      res.status(200).json({
+        message: 'System settings updated successfully',
+        data,
       });
     } catch (error) {
       next(error);

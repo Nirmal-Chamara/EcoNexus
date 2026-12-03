@@ -30,19 +30,23 @@ export async function upsertProfile(
     registration_no?: string;
     contact_phone?: string;
     address_text?: string;
+    latitude?: number;
+    longitude?: number;
     total_capacity_kg?: number;
     document_url?: string;
   }
 ) {
   const { rows } = await pool.query(
     `INSERT INTO recycling_center_profiles
-       (user_id, organization_name, registration_no, contact_phone, address_text, total_capacity_kg, document_url, updated_at)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, now())
+       (user_id, organization_name, registration_no, contact_phone, address_text, latitude, longitude, total_capacity_kg, document_url, updated_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, now())
      ON CONFLICT (user_id) DO UPDATE SET
        organization_name = COALESCE(EXCLUDED.organization_name, recycling_center_profiles.organization_name),
        registration_no   = COALESCE(EXCLUDED.registration_no,   recycling_center_profiles.registration_no),
        contact_phone     = COALESCE(EXCLUDED.contact_phone,      recycling_center_profiles.contact_phone),
        address_text      = COALESCE(EXCLUDED.address_text,       recycling_center_profiles.address_text),
+       latitude          = COALESCE(EXCLUDED.latitude,           recycling_center_profiles.latitude),
+       longitude         = COALESCE(EXCLUDED.longitude,          recycling_center_profiles.longitude),
        total_capacity_kg = COALESCE(EXCLUDED.total_capacity_kg,  recycling_center_profiles.total_capacity_kg),
        document_url      = COALESCE(EXCLUDED.document_url,       recycling_center_profiles.document_url),
        updated_at        = now()
@@ -53,11 +57,41 @@ export async function upsertProfile(
       data.registration_no ?? null,
       data.contact_phone ?? null,
       data.address_text ?? null,
+      data.latitude ?? null,
+      data.longitude ?? null,
       data.total_capacity_kg ?? null,
       data.document_url ?? null,
     ]
   );
   return rows[0];
+}
+
+export async function listPublicCenters() {
+  const { rows } = await pool.query(
+    `SELECT
+       rcp.user_id,
+       COALESCE(rcp.organization_name, u.name) AS organization_name,
+       rcp.contact_phone,
+       rcp.address_text,
+       rcp.latitude::float8,
+       rcp.longitude::float8,
+       rcp.total_capacity_kg::float8,
+       rcp.current_intake_kg::float8,
+       COALESCE(
+         (
+           SELECT json_agg(json_build_object('id', wc.id, 'name', wc.name, 'icon', wc.icon) ORDER BY wc.sort_order)
+           FROM recycling_center_categories rcc
+           JOIN waste_categories wc ON wc.id = rcc.category_id
+           WHERE rcc.center_user_id = rcp.user_id AND wc.is_active = TRUE
+         ),
+         '[]'::json
+       ) AS accepted_categories
+     FROM recycling_center_profiles rcp
+     JOIN users u ON u.id = rcp.user_id
+     WHERE u.status = 'ACTIVE' AND u.role = 'RECYCLING_CENTER'
+     ORDER BY rcp.organization_name ASC`
+  );
+  return rows;
 }
 
 // ── Verification Status ──────────────────────────────────────────────────────
