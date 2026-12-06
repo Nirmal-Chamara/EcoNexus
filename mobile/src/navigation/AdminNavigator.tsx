@@ -1,8 +1,11 @@
 import React from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import DashboardScreen from '../screens/admin/DashboardScreen';
 import ReportsScreen from '../screens/admin/ReportsScreen';
-import { UsersStackNavigator, VerificationsStackNavigator } from './AdminStackNavigator';
+import {
+  DashboardStackNavigator,
+  UsersStackNavigator,
+  VerificationsStackNavigator,
+} from './AdminStackNavigator';
 import ProfileStackNavigator from './ProfileStackNavigator';
 import { colors } from '../theme/colors';
 import { roleTabScreenOptions, TabIcon } from './tabBar';
@@ -22,7 +25,7 @@ export default function AdminNavigator() {
     <Tab.Navigator screenOptions={roleTabScreenOptions(colors.roleAdmin)}>
       <Tab.Screen
         name="Dashboard"
-        component={DashboardScreen}
+        component={DashboardStackNavigator}
         options={{
           tabBarLabel: 'Dashboard',
           tabBarIcon: ({ focused, color, size }) => (
