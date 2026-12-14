@@ -120,7 +120,7 @@ export default function ResetPasswordScreen({ navigation, route }: Props) {
         ) : null}
         <Button
           title={isSuccess ? "Success!" : "Reset password"}
-          onPress={handleSubmit(submit)}
+          onPress={() => void handleSubmit(submit)()}
           loading={isSubmitting}
           disabled={isSuccess}
           style={styles.button}

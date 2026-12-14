@@ -8,6 +8,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  type TextInputInstance,
   View,
 } from 'react-native';
 import { useForm, Controller } from 'react-hook-form';
@@ -119,11 +120,11 @@ export default function RegisterScreen({ navigation, route }: Props) {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
-  const emailRef = useRef<TextInput>(null);
-  const phoneRef = useRef<TextInput>(null);
-  const passwordRef = useRef<TextInput>(null);
-  const confirmPasswordRef = useRef<TextInput>(null);
-  const organizationRef = useRef<TextInput>(null);
+  const emailRef = useRef<TextInputInstance>(null);
+  const phoneRef = useRef<TextInputInstance>(null);
+  const passwordRef = useRef<TextInputInstance>(null);
+  const confirmPasswordRef = useRef<TextInputInstance>(null);
+  const organizationRef = useRef<TextInputInstance>(null);
 
   const {
     control,
@@ -668,7 +669,7 @@ export default function RegisterScreen({ navigation, route }: Props) {
         <View style={styles.actions}>
           <Button
             title={step === STEPS.length - 1 ? 'Create Account' : 'Continue'}
-            onPress={step === STEPS.length - 1 ? handleSubmit(onSubmit) : nextStep}
+            onPress={step === STEPS.length - 1 ? () => void handleSubmit(onSubmit)() : nextStep}
             loading={isSubmitting}
             accessibilityLabel={step === STEPS.length - 1 ? 'Create Account' : 'Continue'}
             style={styles.primaryButton}

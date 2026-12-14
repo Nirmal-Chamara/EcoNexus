@@ -83,14 +83,14 @@ export default function ForgotPasswordScreen({ navigation }: Props) {
                   autoCapitalize="none"
                   autoCorrect={false}
                   returnKeyType="send"
-                  onSubmitEditing={handleSubmit(submit)}
+                  onSubmitEditing={() => void handleSubmit(submit)()}
                 />
               )}
             />
             {requestError ? <Text style={styles.error}>{requestError}</Text> : null}
             <Button
               title="Send reset code"
-              onPress={handleSubmit(submit)}
+              onPress={() => void handleSubmit(submit)()}
               loading={isSubmitting}
               style={styles.button}
             />
