@@ -1,6 +1,6 @@
 import React, { forwardRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import type { TextInputProps, StyleProp, ViewStyle } from 'react-native';
+import type { TextInputInstance, TextInputProps, StyleProp, ViewStyle } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { colors, spacing, radii, typography } from '../../theme';
 
@@ -13,7 +13,7 @@ export interface InputProps extends TextInputProps {
   isPassword?: boolean;
 }
 
-export const Input = forwardRef<any, InputProps>(function Input(
+export const Input = forwardRef<TextInputInstance, InputProps>(function Input(
   {
     label,
     error,
@@ -111,7 +111,7 @@ export const Input = forwardRef<any, InputProps>(function Input(
   );
 });
 
-export const PasswordInput = forwardRef<TextInput, Omit<InputProps, 'isPassword'>>(
+export const PasswordInput = forwardRef<TextInputInstance, Omit<InputProps, 'isPassword'>>(
   function PasswordInput(props, ref) {
     return <Input {...props} ref={ref} isPassword />;
   }

@@ -226,7 +226,7 @@ export default function ChangePasswordScreen() {
                 error={errors.confirmPassword?.message}
                 isPassword
                 returnKeyType="done"
-                onSubmitEditing={() => handleSubmit(onSubmit)()}
+                onSubmitEditing={() => void handleSubmit(onSubmit)()}
                 testID="change-pwd-confirm-input"
               />
             )}
@@ -253,7 +253,7 @@ export default function ChangePasswordScreen() {
         <View style={styles.actions}>
           <Button
             title={isSaving ? 'Changing Password…' : 'Change Password'}
-            onPress={() => handleSubmit(onSubmit)()}
+            onPress={() => void handleSubmit(onSubmit)()}
             loading={isSaving}
             testID="change-pwd-submit-btn"
           />

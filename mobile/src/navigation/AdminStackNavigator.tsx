@@ -1,23 +1,35 @@
 /**
  * AdminStackNavigator.tsx
  *
- * Provides two native-stack navigators for the ADMIN role:
+ * Provides native-stack navigators for the ADMIN role:
+ *  • DashboardStackNavigator     — DashboardHome → Categories / RewardRules / Moderation / Settings
  *  • UsersStackNavigator         — UserListScreen → UserDetailScreen
  *  • VerificationsStackNavigator — VerificationQueueScreen → VerificationDetailScreen
- *
- * Each is used as the component for the corresponding tab in AdminNavigator.
  */
 
 import React from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 
 import type { AdminUser, VerificationRequest } from '../services/admin.service';
+import DashboardScreen from '../screens/admin/DashboardScreen';
+import CategoriesScreen from '../screens/admin/CategoriesScreen';
+import RewardRulesScreen from '../screens/admin/RewardRulesScreen';
+import ModerationScreen from '../screens/admin/ModerationScreen';
+import SettingsScreen from '../screens/admin/SettingsScreen';
 import UserListScreen from '../screens/admin/UserListScreen';
 import UserDetailScreen from '../screens/admin/UserDetailScreen';
 import VerificationQueueScreen from '../screens/admin/VerificationQueueScreen';
 import VerificationDetailScreen from '../screens/admin/VerificationDetailScreen';
 
 // ─── Param Lists ──────────────────────────────────────────────────────────────
+
+export type AdminDashboardStackParamList = {
+  DashboardHome: undefined;
+  Categories: undefined;
+  RewardRules: undefined;
+  Moderation: undefined;
+  Settings: undefined;
+};
 
 export type AdminUsersStackParamList = {
   UserList: undefined;
@@ -28,6 +40,29 @@ export type AdminVerificationsStackParamList = {
   VerificationQueue: undefined;
   VerificationDetail: { verification: VerificationRequest };
 };
+
+// ─── Dashboard Stack ──────────────────────────────────────────────────────────
+
+const DashboardStack = createNativeStackNavigator<AdminDashboardStackParamList>();
+
+export function DashboardStackNavigator() {
+  return (
+    <DashboardStack.Navigator
+      initialRouteName="DashboardHome"
+      screenOptions={{
+        headerShown: false,
+        animation: 'slide_from_right',
+        contentStyle: { backgroundColor: 'transparent' },
+      }}
+    >
+      <DashboardStack.Screen name="DashboardHome" component={DashboardScreen} />
+      <DashboardStack.Screen name="Categories" component={CategoriesScreen} />
+      <DashboardStack.Screen name="RewardRules" component={RewardRulesScreen} />
+      <DashboardStack.Screen name="Moderation" component={ModerationScreen} />
+      <DashboardStack.Screen name="Settings" component={SettingsScreen} />
+    </DashboardStack.Navigator>
+  );
+}
 
 // ─── Users Stack ──────────────────────────────────────────────────────────────
 

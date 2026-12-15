@@ -7,6 +7,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  type TextInputInstance,
   View,
 } from 'react-native';
 import { useForm, Controller } from 'react-hook-form';
@@ -35,7 +36,7 @@ interface Props {
 }
 
 export default function LoginScreen({ navigation }: Props) {
-  const { signIn, devLogin, logoutReason, dismissLogoutReason } = useAuth();
+  const { signIn, logoutReason, dismissLogoutReason } = useAuth();
   const {
     promptGoogleSignIn,
     isLoading: isGoogleLoading,
@@ -47,7 +48,7 @@ export default function LoginScreen({ navigation }: Props) {
   const [biometricEnabled, setBiometricEnabled] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
-  const passwordRef = useRef<any>(null);
+  const passwordRef = useRef<TextInputInstance>(null);
 
   const {
     control,
@@ -147,6 +148,8 @@ export default function LoginScreen({ navigation }: Props) {
             message={
               logoutReason === 'SUSPENDED'
                 ? 'Your account is suspended or disabled. Contact support.'
+                : logoutReason === 'SIGN_IN_METHOD_CHANGED'
+                ? 'Google is connected. Please sign in again with Google or your password.'
                 : 'Your session has expired. Please sign in again.'
             }
           />
@@ -267,7 +270,7 @@ export default function LoginScreen({ navigation }: Props) {
                     autoCapitalize="none"
                     returnKeyType="done"
                     accessibilityLabel="Password"
-                    onSubmitEditing={() => handleSubmit(onSubmit)()}
+                    onSubmitEditing={() => void handleSubmit(onSubmit)()}
                     style={styles.textInput}
                   />
                   <Pressable
@@ -324,7 +327,7 @@ export default function LoginScreen({ navigation }: Props) {
           {/* Primary Submit Button */}
           <Button
             title="Sign In to EcoNexus →"
-            onPress={() => handleSubmit(onSubmit)()}
+            onPress={() => void handleSubmit(onSubmit)()}
             loading={isSubmitting}
             accessibilityLabel="Sign In"
             style={styles.submitButton}
@@ -393,21 +396,6 @@ export default function LoginScreen({ navigation }: Props) {
             </Text>
           </Pressable>
 
-          <Pressable
-            style={{
-              paddingVertical: 8,
-              paddingHorizontal: 16,
-              borderRadius: 20,
-              backgroundColor: '#ECFDF5',
-              borderWidth: 1,
-              borderColor: '#10B981',
-            }}
-            onPress={() => devLogin?.('COLLECTOR')}
-          >
-            <Text style={{ color: '#047857', fontSize: 12, fontWeight: '800' }}>
-              ⚡ Instant Look (Collector Dashboard) →
-            </Text>
-          </Pressable>
         </View>
 
         {/* Security Footnote */}

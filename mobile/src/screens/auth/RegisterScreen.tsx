@@ -8,6 +8,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  type TextInputInstance,
   View,
 } from 'react-native';
 import { useForm, Controller } from 'react-hook-form';
@@ -26,6 +27,7 @@ import { radii, spacing, typography } from '../../theme';
 import { registerFormSchema } from '../../schemas/auth.schema';
 import { mapApiError } from '../../utils/errorMapper';
 import axios from 'axios';
+import { enrollmentAccountRole } from '../../navigation/enrollment';
 
 type RegisterForm = z.infer<typeof registerFormSchema>;
 type Props = NativeStackScreenProps<AuthStackParamList, 'Register'>;
@@ -112,22 +114,17 @@ export default function RegisterScreen({ navigation, route }: Props) {
   const { signUp } = useAuth();
   const partnerMode = route.params?.partner === true;
   const paramRole = route.params?.role;
-  const defaultRole: Exclude<UserRole, 'ADMIN'> =
-    paramRole === 'center'
-      ? 'RECYCLING_CENTER'
-      : paramRole === 'collector' || partnerMode
-      ? 'COLLECTOR'
-      : 'USER';
+  const defaultRole = enrollmentAccountRole(paramRole, partnerMode);
 
   const [step, setStep] = useState(0);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
-  const emailRef = useRef<any>(null);
-  const phoneRef = useRef<any>(null);
-  const passwordRef = useRef<any>(null);
-  const confirmPasswordRef = useRef<any>(null);
-  const organizationRef = useRef<any>(null);
+  const emailRef = useRef<TextInputInstance>(null);
+  const phoneRef = useRef<TextInputInstance>(null);
+  const passwordRef = useRef<TextInputInstance>(null);
+  const confirmPasswordRef = useRef<TextInputInstance>(null);
+  const organizationRef = useRef<TextInputInstance>(null);
 
   const {
     control,
@@ -444,6 +441,7 @@ export default function RegisterScreen({ navigation, route }: Props) {
                       autoComplete="tel"
                       returnKeyType="next"
                       accessibilityLabel="Phone number (optional)"
+                      accessibilityHint="Include your country code, for example +94. Saving a number does not verify ownership."
                       onSubmitEditing={() => passwordRef.current?.focus()}
                       style={styles.textInput}
                     />
@@ -671,7 +669,7 @@ export default function RegisterScreen({ navigation, route }: Props) {
         <View style={styles.actions}>
           <Button
             title={step === STEPS.length - 1 ? 'Create Account' : 'Continue'}
-            onPress={step === STEPS.length - 1 ? () => handleSubmit(onSubmit)() : nextStep}
+            onPress={step === STEPS.length - 1 ? () => void handleSubmit(onSubmit)() : nextStep}
             loading={isSubmitting}
             accessibilityLabel={step === STEPS.length - 1 ? 'Create Account' : 'Continue'}
             style={styles.primaryButton}
