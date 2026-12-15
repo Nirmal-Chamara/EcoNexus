@@ -17,7 +17,7 @@ export default function EmailVerificationScreen({ initialToken }: { initialToken
   useEffect(() => { if (initialToken) setToken(initialToken); }, [initialToken]);
   useEffect(() => {
     let active = true;
-    const accept = (url: string | null) => {
+    const accept = (url: string | null | undefined) => {
       const code = emailVerificationTokenFromUrl(url);
       if (active && code) setToken(code);
     };

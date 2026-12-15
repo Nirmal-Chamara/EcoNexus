@@ -21,7 +21,7 @@ jest.mock('../config/env', () => ({
     GOOGLE_IOS_CLIENT_ID: '',
   },
 }));
-const signIn = jest.fn<() => Promise<void>>();
+const signIn = jest.fn<(idToken: string, keepSignedIn?: boolean, role?: string, nonce?: string) => Promise<void>>();
 beforeEach(() => {
   jest.clearAllMocks();
   env.GOOGLE_WEB_CLIENT_ID = '';

@@ -1,6 +1,6 @@
 import { env } from '../config/env';
 function tokenFromUrl(
-  value: string | null,
+  value: string | null | undefined,
   path: 'verify-email' | 'reset-password'
 ): string | null {
   if (!value) return null;
@@ -22,7 +22,7 @@ function tokenFromUrl(
     return null;
   }
 }
-export const emailVerificationTokenFromUrl = (url: string | null) =>
+export const emailVerificationTokenFromUrl = (url: string | null | undefined) =>
   tokenFromUrl(url, 'verify-email');
-export const passwordResetTokenFromUrl = (url: string | null) =>
+export const passwordResetTokenFromUrl = (url: string | null | undefined) =>
   tokenFromUrl(url, 'reset-password');

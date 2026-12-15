@@ -7,6 +7,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  type TextInputInstance,
   View,
 } from 'react-native';
 import { useForm, Controller } from 'react-hook-form';
@@ -47,7 +48,7 @@ export default function LoginScreen({ navigation }: Props) {
   const [biometricEnabled, setBiometricEnabled] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
-  const passwordRef = useRef<TextInput>(null);
+  const passwordRef = useRef<TextInputInstance>(null);
 
   const {
     control,
@@ -269,7 +270,7 @@ export default function LoginScreen({ navigation }: Props) {
                     autoCapitalize="none"
                     returnKeyType="done"
                     accessibilityLabel="Password"
-                    onSubmitEditing={handleSubmit(onSubmit)}
+                    onSubmitEditing={() => void handleSubmit(onSubmit)()}
                     style={styles.textInput}
                   />
                   <Pressable
@@ -326,7 +327,7 @@ export default function LoginScreen({ navigation }: Props) {
           {/* Primary Submit Button */}
           <Button
             title="Sign In to EcoNexus →"
-            onPress={handleSubmit(onSubmit)}
+            onPress={() => void handleSubmit(onSubmit)()}
             loading={isSubmitting}
             accessibilityLabel="Sign In"
             style={styles.submitButton}
