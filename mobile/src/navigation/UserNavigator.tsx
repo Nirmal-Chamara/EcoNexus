@@ -7,10 +7,11 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import DashboardScreen from '../screens/user/DashboardScreen';
 import SuggestedCollectorsScreen from '../screens/user/SuggestedCollectorsScreen';
 import CreateWasteListingScreen from '../screens/user/CreateWasteListingScreen';
-import MyListingsScreen from '../screens/user/MyListingsScreen';
+import WasteNavigator from './WasteNavigator';
 import PickupTrackingScreen from '../screens/user/PickupTrackingScreen';
 import ProfileStackNavigator from './ProfileStackNavigator';
 import { TabIcon } from './tabBar';
+
 
 export type UserTabParamList = {
   Dashboard: undefined;
@@ -91,7 +92,7 @@ export default function UserNavigator() {
       {/* 4. Activity */}
       <Tab.Screen
         name="Activity"
-        component={MyListingsScreen}
+        component={WasteNavigator}
         options={{
           tabBarLabel: 'Activity',
           tabBarIcon: ({ focused, color, size }) => (

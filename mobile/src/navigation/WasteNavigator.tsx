@@ -6,13 +6,16 @@ import {
   Poppins_700Bold,
 } from '@expo-google-fonts/poppins';
 import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold } from '@expo-google-fonts/inter';
+import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import CreateListingScreen from '../screens/user/CreateWasteListingScreen';
+import CreateListingScreen from '../screens/user/CreateListingScreen';
+import type { UserTabParamList } from './UserNavigator';
 import MyListingsScreen from '../screens/user/MyListingsScreen';
 import WasteCategoryScreen from '../screens/user/WasteCategoryScreen';
 import WasteKitScreen from '../screens/user/WasteKitScreen';
 import { colors, fonts } from '../theme/wasteTheme';
+import ListingDetailScreen from '../screens/user/ListingDetailScreen';
 
 export type WasteStackParamList = {
   Kit: undefined;
@@ -114,11 +117,25 @@ export default function WasteNavigator() {
       <Stack.Screen name="RequestCollection" options={{ title: 'Create Collection Request' }}>
         {() => <Placeholder label="Pickup location & schedule" />}
       </Stack.Screen>
-      <Stack.Screen name="EditListing" options={{ title: 'Edit Listing' }}>
-        {() => <Placeholder label="Edit listing" />}
+           <Stack.Screen name="EditListing" options={{ title: 'Edit Listing' }}>
+        {({ route, navigation }) => (
+          <CreateListingScreen listingId={route.params.id} onDone={() => navigation.goBack()} />
+        )}
       </Stack.Screen>
       <Stack.Screen name="ListingDetail" options={{ title: 'Listing' }}>
-        {() => <Placeholder label="Listing details" />}
+        {({ route, navigation }) => (
+          <ListingDetailScreen
+            id={route.params.id}
+            onRequest={() => navigation.navigate('RequestCollection', { listingIds: [route.params.id] })}
+            onEdit={() => navigation.navigate('EditListing', { id: route.params.id })}
+            onTrack={(requestId) =>
+              (
+                navigation.getParent() as BottomTabNavigationProp<UserTabParamList> | undefined
+              )?.navigate('TrackTab', { pickupId: requestId })
+            }
+            onDeleted={() => navigation.goBack()}
+          />
+        )}
       </Stack.Screen>
     </Stack.Navigator>
   );
