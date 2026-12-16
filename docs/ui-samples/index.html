@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EcoNexus · Mobile preview</title>
+<style>
+@font-face{font-family:Inter;src:url('../../mobile/node_modules/@expo-google-fonts/inter/400Regular/Inter_400Regular.ttf')}
+@font-face{font-family:Poppins;src:url('../../mobile/node_modules/@expo-google-fonts/poppins/600SemiBold/Poppins_600SemiBold.ttf');font-weight:600}
+*{box-sizing:border-box}body{--deep:#064e3b;--green:#006c49;--mint:#d5f7e6;--lime:#acf847;--ink:#0f172a;--muted:#475569;--line:#e2e8f0;--sky:#e0f2fe;--amber:#fef3c7;margin:0;color:var(--ink);font:14px/1.5 Inter,Arial,sans-serif;background:linear-gradient(130deg,#ecfdf5,#f8fafc 63%,#e0f2fe);min-height:100vh;padding:26px 16px 36px}
+button,input{font:inherit;color:inherit;border:0;background:none;padding:0}button{cursor:pointer;transition:transform .16s,background-color .16s}button:active{transform:scale(.975)}button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:3px solid #0284c7;outline-offset:2px}button:hover{filter:brightness(.97)}
+h1,h2,h3,b,strong,.btn,.brand,.seg button,.label{font-family:Poppins,Arial,sans-serif;font-weight:600;margin:0;letter-spacing:-.025em}
+h1{font-size:30px;line-height:1.17;letter-spacing:-.045em}h2{font-size:23px;line-height:1.28}h3{font-size:16px}p{margin:0;color:var(--muted);line-height:1.6}small{font-size:12px;color:var(--muted)}
+header,main{max-width:1170px;margin:auto}header,.row,.between,.brand,.status,.btn,.seg,nav,.field,.label{display:flex;align-items:center;gap:9px}.between,header,.status{justify-content:space-between}header{margin-bottom:22px;flex-wrap:wrap}header h2{color:var(--deep)}header p{font-size:13px}main{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:30px}
+.label{margin:0 0 10px 6px;color:var(--deep);font-size:14px}.label span{font:12px Inter;color:var(--green);border:1px solid #a7f3d0;border-radius:20px;padding:2px 9px}
+.phone{position:relative;isolation:isolate;background:#f8faf9;height:772px;overflow:hidden;border-radius:39px;border:5px solid #fff;box-shadow:0 15px 42px #064e3b17,0 0 0 1px #064e3b15;display:flex;flex-direction:column}
+.status{height:40px;flex:none;font:bold 12px Arial;padding:3px 24px 0;z-index:3}.status svg{width:60px;height:14px}
+.ico{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.8}
+.brand{font-size:17px;color:var(--deep);gap:7px}.mark{display:inline-block;width:31px;aspect-ratio:1;background:white url('../../mobile/assets/logo.png') 51% 26% /190% auto no-repeat;border-radius:10px;flex:none}
+.btn{background:var(--green);justify-content:center;gap:12px;color:#fff;width:100%;min-height:49px;border-radius:16px;font-size:14px}.link{font-weight:bold;color:var(--green);font-size:13px;padding:7px 0}.pad{padding:0 21px}.round{width:38px;height:38px;display:grid;place-items:center;border-radius:50%;background:white;border:1px solid var(--line);color:var(--deep)}.round .ico{width:18px}
+.intro{background:linear-gradient(#ecfdf5,#e0f2fe 27%,#fef3c7 55%,#064e3b 72%)}.intro .brand{font-size:18px}.intro .top{padding:12px 22px}.intro h1{padding:18px 22px 0;color:var(--deep);font-size:clamp(27px,2.72vw,35px);z-index:1}.intro h1 em{font:inherit;color:var(--green)}
+.scene{position:absolute;inset:auto 0 0;width:100%;height:79%;z-index:-1;touch-action:pan-y;cursor:grab}.scene g[data-layer]{transition:transform .55s cubic-bezier(.2,.7,.2,1)}
+.story{position:relative;margin:auto 14px 16px;border:1px solid #ffffff45;background:#064e3bc9;backdrop-filter:blur(18px);border-radius:28px;padding:19px 20px;color:white;box-shadow:0 6px 25px #064e3b25}
+.story h2{font-size:21px}.story p{color:#ecfdf5;font-size:13px;margin:6px 0 15px;min-height:42px}.story .btn{background:var(--lime);color:var(--deep)}.story .round{background:#ffffff18;color:white;border-color:#ffffff42;width:32px;height:32px}.dots{display:flex;align-items:center}.dots button{padding:8px 4px}.dots i{display:block;height:6px;width:6px;border-radius:7px;background:#ffffff74;transition:width .22s}.dots [aria-current=true] i{background:var(--lime);width:24px}.story .between{margin-bottom:10px}
+.auth{background:linear-gradient(165deg,#d5f7e6,white 31%)}.auth .brand{justify-content:center;flex-direction:column;font-size:21px;gap:5px;margin:15px auto 20px}.auth .mark{width:48px;border-radius:16px;box-shadow:0 6px 18px #064e3b12}.auth h2{text-align:center;font-size:25px}.auth p{text-align:center;font-size:13px;margin:6px 0 19px}.seg{border-radius:15px;background:#f1f5f9;padding:4px;gap:0}.seg button{flex:1;height:38px;font-size:13px;color:var(--muted);border-radius:12px}.seg .selected{background:white;box-shadow:0 2px 7px #0f172a14;color:var(--green)}
+.auth .btn.alt{margin-top:20px;background:white;color:var(--ink);border:1px solid var(--line)}.alt img{width:20px;height:20px;object-fit:contain}.or{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:11px;margin:17px 0}.or:before,.or:after{content:'';height:1px;flex:1;background:var(--line)}
+form label{display:block;font-size:12px;font-weight:bold;margin:12px 0 6px}.field{border:1px solid var(--line);border-radius:14px;padding:0 13px;height:46px;color:var(--muted);background:#f8fafc}.field:focus-within{border-color:var(--green);background:white}.field input{min-width:0;width:100%;outline:none;color:var(--ink)}.field button{display:grid;place-items:center;width:32px;height:40px}.field i,.btn i,nav i{display:flex}.field .ico{width:17px}.auth .between{margin:12px 0 20px;font-size:12px}.auth input[type=checkbox]{accent-color:var(--green);margin:0;width:16px;height:16px}.auth .between label{display:flex;align-items:center;font-weight:400;margin:0;gap:7px}.auth .between button{font-size:12px}.auth .foot{margin:auto auto 18px;color:var(--muted);font-size:11px}.auth.register .brand{margin:3px auto 8px;flex-direction:row}.auth.register .mark{width:38px}.auth.register .between{margin:16px 0}.auth.register .or{margin:10px 0}.auth.register p{margin-bottom:12px}
+.home .scroll{flex:1;overflow:auto;scrollbar-width:none;padding-bottom:10px}.home .top{padding:5px 0 13px}.home .top h2{font-size:22px}.home .top small{display:block;margin-bottom:2px}.avatar{background:var(--mint);border-color:#a7f3d0;font-weight:bold}
+.hero{position:relative;background:var(--deep);color:white;isolation:isolate;overflow:hidden;border-radius:24px;padding:18px;box-shadow:0 8px 16px #064e3b17}
+.hero .truck{position:absolute;right:-4px;bottom:0;width:49%;height:auto;z-index:-1}.hero small{color:var(--mint);font-size:12px}.hero h2{font-size:20px;margin-top:12px}.hero .btn{background:var(--lime);color:var(--deep);border-radius:12px;width:auto;padding:0 13px;min-height:36px;margin-top:17px;font-size:12px;gap:7px}
+.pill{display:inline-flex;gap:6px;align-items:center;font-size:11px;border-radius:20px;color:#ecfdf5;background:#ffffff1c;padding:4px 10px}.pill:before{content:'';width:6px;height:6px;background:var(--lime);border-radius:50%}
+.actions,.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.actions{margin-top:12px}.actions button{font-size:12px;font-weight:bold;display:grid;justify-items:center;gap:6px}.tile{width:40px;height:40px;display:grid;place-items:center;background:var(--mint);border-radius:14px;color:var(--green)}.blue{background:var(--sky);color:#0369a1}.gold{background:var(--amber);color:#b45309}
+.section{margin:13px 0 7px}.section button{font-size:12px}.stats{background:white;border-radius:20px;border:1px solid var(--line);padding:11px 3px;gap:0}.stats button{display:grid;justify-items:center;gap:3px}.stats button+button{border-left:1px solid var(--line)}.stats strong{font-size:19px}.stats small{font-size:11px}.stats .ico{color:var(--green);width:17px;height:17px}
+.learn{background:white;border:1px solid var(--line);border-radius:18px;padding:0 13px}.learn button{display:flex;align-items:center;gap:10px;text-align:left;width:100%;padding:8px 0;font-size:13px}.learn button+button{border-top:1px solid var(--line)}.learn button>i{display:flex;margin-left:auto}.learn button>i .ico{margin-left:auto;width:16px}.learn .tile{height:33px;width:33px;border-radius:11px}.learn .tile .ico{width:17px}
+nav{background:white;border-top:1px solid var(--line);padding:10px 10px 13px;justify-content:space-around;gap:1px}nav button{font-size:10px;color:var(--muted);display:grid;justify-items:center;gap:4px;flex:1}nav button:first-child{color:var(--green);font-weight:bold}nav .plus{color:white;background:var(--green);height:45px;max-width:45px;border-radius:16px;place-items:center;box-shadow:0 4px 10px #064e3b25}
+.sheet{position:absolute;inset:0;background:#064e3b47;z-index:5;display:flex;align-items:end}.sheet>div{background:white;border-radius:25px 25px 0 0;width:100%;padding:22px}.sheet p{margin:14px 0 22px}.sheet .btn{margin-top:12px}.sheet h2{font-size:20px}.sheet .round{flex:none}
+[hidden]{display:none!important}.enter{animation:reveal .26s ease-out}@keyframes reveal{from{opacity:.2;transform:translateY(6px)}}
+@media(max-width:1070px){main{grid-template-columns:repeat(2,minmax(0,370px));justify-content:center}header{max-width:770px}.intro h1{font-size:31px}}
+@media(max-width:730px){main{grid-template-columns:minmax(0,374px)}header{max-width:374px}body{padding:18px 10px}.phone{border-radius:30px}.intro h1{font-size:clamp(24px,8vw,32px)}.story{padding:16px}.pad{padding:0 16px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+body[data-tone="mint"]{--wash:radial-gradient(ellipse 95% 54% at 100% 0%,#a7f3d0,transparent 90%),radial-gradient(ellipse 100% 48% at 0 0,#e0f2fe,transparent 93%),radial-gradient(ellipse 110% 42% at 0 100%,#d5f7e6,transparent 90%),linear-gradient(155deg,#ecfdf5,white 59%,#e0f2fe);--dawn:linear-gradient(150deg,#a7f3d0,#ecfdf5 25%,#e0f2fe 44%,#064e3b 75%);--forest:linear-gradient(118deg,#064e3b 15%,#006c49 65%,#059669)}
+body[data-tone="sunrise"]{--wash:radial-gradient(ellipse 100% 50% at 0 0,#fef3c7,transparent 95%),radial-gradient(ellipse 105% 55% at 100% 2%,#d5f7e6,transparent 94%),radial-gradient(ellipse 115% 42% at 90% 100%,#fef3c7,transparent 92%),linear-gradient(160deg,#ecfdf5,white 55%,#ecfdf5);--dawn:linear-gradient(#e0f2fe,#fef3c7 32%,#fde8af 48%,#064e3b 73%);--forest:linear-gradient(125deg,#064e3b,#047857)}
+body[data-tone] .auth,body[data-tone] .home{background:var(--wash)}
+body[data-tone] .intro{background:var(--dawn)}
+body[data-tone] .hero{background:var(--forest)}
+body[data-tone] .field,body[data-tone] .seg{background:#ffffffb8;border:1px solid #064e3b20}
+body[data-tone] .field:focus-within{background:white;border-color:var(--green)}
+body[data-tone] .stats,body[data-tone] .learn{box-shadow:0 5px 20px #064e3b08}
+.tones{display:flex;gap:3px;padding:4px;background:#ffffffb8;border:1px solid #064e3b18;border-radius:24px}
+.tones button{display:flex;align-items:center;gap:6px;font-size:12px;padding:7px 12px;border-radius:24px;color:var(--deep)}
+.tones button:before{content:'';width:13px;height:13px;border-radius:50%;border:1px solid #064e3b22;background:var(--swatch)}
+.tones button[aria-pressed=true]{background:var(--deep);color:white}
+@media(max-width:730px){header p{display:none}.tones{margin:auto}header{justify-content:center}}
+#viewImage,.tools a,.tools button{padding:8px 13px;border-radius:20px;background:var(--deep);color:white;font:600 12px Poppins,Arial;text-decoration:none}
+#viewer{width:96vw;max-width:1500px;height:94dvh;border:0;padding:0;border-radius:20px;background:white;color:var(--deep)}
+#viewer[open]{display:flex;flex-direction:column}
+#viewer::backdrop{background:#0f172acc}
+.tools{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:12px}
+.tools strong{margin-right:auto}
+#canvas{overflow:auto;flex:1;min-height:0;background:#f8fafc}
+#canvas img{display:block;object-fit:contain;width:100%;height:100%;cursor:zoom-in}
+#canvas.zoom img{width:max(150%,1270px);height:auto;cursor:zoom-out}
+</style>
+<body data-tone="mint">
+<header><div class="brand"><span class="mark"></span><h2>EcoNexus</h2></div><p>Interactive samples · Swipe the landscape, switch forms or tap a dashboard action.</p><button id="viewImage" aria-haspopup="dialog">View image</button></header>
+<dialog id="viewer" aria-labelledby="imageTitle">
+<div class="tools"><strong id="imageTitle"></strong><button id="zoom">Zoom in</button><a id="save" download>Save PNG</a><button id="dismiss" autofocus>Close</button></div>
+<div id="canvas"><img id="design" alt=""></div></dialog>
+<main>
+<section id="welcome"><div class="label"><span>01</span> Introduction</div>
+<div class="phone intro">
+<div class="top between"><div class="brand"><span class="mark"></span>EcoNexus</div><button class="link" data-go="account">Skip</button></div>
+<h1>Cleaner streets.<br><em>Greener days.</em></h1>
+<svg class="scene" viewBox="0 0 360 600" preserveAspectRatio="none" aria-label="A sunrise over a green river valley with a recycling truck">
+<defs>
+<linearGradient id="land" x2="0" y2="1"><stop stop-color="#10b981"/><stop offset="1" stop-color="#064e3b"/></linearGradient>
+<linearGradient id="water" x2="0" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#a7f3d0"/></linearGradient>
+<g id="pine"><path d="M0 0V-92" stroke="currentColor" stroke-width="4"/><path fill="currentColor" d="M0-119L-19-69L-10-73L-28-35L-16-42L-34-6L0-15L34-6L16-42L28-35L10-73L19-69Z"/></g>
+<g id="house"><path fill="#ecfdf5" d="M0 0V-14L10-22L20-14V0Z"/><path fill="#a7f3d0" d="M20 0V-14H38V0Z"/><path fill="#064e3b" d="M10-23H29L40-13H19ZM6 0V-9H12V0ZM24-10H30V-5H24Z"/></g>
+<g id="van"><ellipse cx="55" cy="65" rx="54" ry="5" fill="#064e3b" opacity=".4"/><rect x="3" y="8" width="65" height="47" rx="7" fill="#ecfdf5"/><path fill="#a7f3d0" d="M3 42H68V56H3Z"/><path fill="#acf847" d="M71 22H92L107 41V57H71Z"/><path fill="#064e3b" d="M77 26H90L101 41H77Z"/><rect x="0" y="53" width="110" height="6" rx="3" fill="#131b2e"/><path fill="#fff" d="M99 44H107V49H99Z"/><circle cx="22" cy="57" r="10" fill="#131b2e"/><circle cx="89" cy="57" r="10" fill="#131b2e"/><circle cx="22" cy="57" r="4" fill="#e2e8f0"/><circle cx="89" cy="57" r="4" fill="#e2e8f0"/><path fill="#006c49" d="M25 34Q19 16 47 15Q47 38 28 36L40 22Z"/></g>
+</defs>
+<g data-layer><circle cx="226" cy="131" r="69" fill="#fff" opacity=".32"/><circle cx="226" cy="131" r="49" fill="#fff"/><path fill="#fff" opacity=".69" d="M15 102Q20 95 39 96Q58 75 77 99L133 103ZM200 143Q270 139 289 127Q312 120 322 139L383 146Z"/></g>
+<g data-layer fill="none" stroke="#064e3b" stroke-width="1.9" stroke-linecap="round"><path d="M101 70q9-2 14 6q4-9 12-10M139 54q5-1 9 4q3-6 9-6M140 90q6-2 11 4q3-6 8-6"/></g>
+<g data-layer><path fill="#a7f3d0" d="M-50 115L12 130L59 111L87 132L107 128L178 172L238 146L264 156L325 114L430 138V300H-50Z"/><path fill="#10b981" opacity=".55" d="M-50 127Q15 114 115 173T275 164L356 141L420 119V314H-50Z"/><path fill="#059669" d="M-50 182Q37 140 144 207Q216 230 313 174L430 175V270H-50Z"/></g>
+<path fill="url(#land)" d="M-10 180Q88 245 193 216L370 177V601H-10Z"/>
+<path fill="url(#water)" d="M86 215Q289 211 201 232Q136 244 210 251Q353 264 209 297Q77 326 212 361L335 426H46Q-18 345 151 291Q295 260 183 255Q107 243 185 231Q266 213 86 215"/>
+<g stroke="#fff" opacity=".65" stroke-linecap="round"><path d="M155 300h39m-65 10h40m-60 13h31m71-42h34m-47-64h22"/></g>
+<g data-layer><use href="#house" transform="translate(84 220) scale(.69)"/><use href="#house" transform="translate(116 223) scale(.5)"/><use href="#house" transform="translate(255 206) scale(.52)"/><g color="#006c49"><use href="#pine" transform="translate(52 241) scale(.75)"/><use href="#pine" transform="translate(73 237) scale(.42)"/><use href="#pine" transform="translate(314 239) scale(.82)"/><use href="#pine" transform="translate(286 230) scale(.5)"/></g></g>
+<path fill="#064e3b" d="M0 247Q57 282 133 277L34 340Q279 355 360 240V608H0Z"/>
+<path d="M-18 351Q176 398 397 289" stroke="#d5f7e6" stroke-width="16" fill="none"/>
+<g data-layer><use href="#van" transform="translate(150 319) rotate(-7) scale(.68)"/></g>
+<g color="#064e3b"><use href="#pine" transform="translate(18 365) scale(1.52)"/><use href="#pine" transform="translate(348 334) scale(1.44)"/><use href="#pine" transform="translate(308 340) scale(.76)"/></g>
+</svg>
+<div class="story"><div class="between"><div class="dots"></div><button class="round" aria-label="Previous slide" data-icon="back" id="prev"></button></div><div id="copy" aria-live="polite"><h2></h2><p></p></div><button class="btn" id="next"></button></div>
+</div></section>
+<section id="account"><div class="label"><span>02</span> Sign in & registration</div>
+<div class="phone auth pad">
+<div class="brand"><span class="mark"></span>EcoNexus</div>
+<h2 id="greeting">Welcome back</h2><p id="hint">Sign in to manage your pickups.</p>
+<div class="seg"><button class="selected" aria-pressed="true">Sign in</button><button aria-pressed="false">Create account</button></div>
+<button class="btn alt" data-go="dashboard"><img src="../../mobile/assets/google-logo.png" alt="">Continue with Google</button>
+<div class="or">or use your email</div>
+<form autocomplete="off">
+<div hidden id="fullname"><label for="name">Full name</label><div class="field"><i data-icon="person"></i><input id="name" placeholder="Your name"></div></div>
+<label for="email">Email address</label><div class="field"><i data-icon="mail"></i><input type="email" id="email" placeholder="you@example.com"></div>
+<label for="pass">Password</label><div class="field"><i data-icon="lock"></i><input type="password" id="pass" autocomplete="new-password" placeholder="Sample password"><button type="button" id="eye" aria-label="Show password" data-icon="eye"></button></div>
+<div class="between"><label><input type="checkbox" checked><span id="remember">Keep me signed in</span></label><button type="button" class="link" id="reset">Forgot password?</button></div>
+<button class="btn" id="submit">Sign in <i data-icon="arrow"></i></button>
+</form>
+<div class="foot">Preview only · Use sample details</div>
+</div></section>
+<section id="dashboard"><div class="label"><span>03</span> Household dashboard</div>
+<div class="phone home">
+<div class="scroll pad">
+<div class="between top"><div><small>Thursday, 17 December</small><h2>Hello, Nirmal</h2></div><div class="row"><button class="round" data-icon="bell" data-open="Notifications" aria-label="Notifications"></button><button class="round avatar" data-open="Profile" aria-label="Profile">N</button></div></div>
+<div class="hero"><span class="pill">Pickup confirmed</span><h2>Today, 2–4 pm</h2><small>Plastic bottles · 5 kg</small>
+<button class="btn" data-open="Track pickup">Track pickup <i data-icon="arrow"></i></button>
+<svg class="truck" viewBox="0 0 170 167"><circle fill="#047857" cx="112" cy="127" r="104"/><circle fill="#059669" cx="121" cy="133" r="83"/><circle fill="#a7f3d0" opacity=".7" cx="116" cy="56" r="18"/><path fill="#006c49" d="M0 133L84 60L126 98L186 57V180H0Z"/><use href="#pine" color="#064e3b" transform="translate(151 138) scale(.87)"/><use href="#pine" color="#064e3b" transform="translate(42 135) scale(.55)"/><path d="M0 151Q128 114 195 146V172H0Z" fill="#10b981"/><use href="#van" transform="translate(25 75) scale(.98)"/></svg></div>
+<div class="actions"><button data-open="List waste"><span class="tile" data-icon="box"></span>List waste</button><button data-open="Explore"><span class="tile blue" data-icon="map"></span>Find centers</button><button data-open="Donate & reuse"><span class="tile gold" data-icon="heart"></span>Donate</button></div>
+<div class="between section"><h3>Your impact</h3><button class="link" data-open="Activity">View activity</button></div>
+<div class="stats"><button data-open="Activity"><i data-icon="leaf"></i><strong>42.5</strong><small>kg recycled</small></button><button data-open="Activity"><i data-icon="truck"></i><strong>8</strong><small>Pickups</small></button><button data-open="EcoPoints"><i data-icon="star"></i><strong>1,250</strong><small>EcoPoints</small></button></div>
+<h3 class="section">Discover &amp; learn</h3>
+<div class="learn"><button data-open="Recycling guide"><span class="tile" data-icon="book"></span>Recycling guide<i data-icon="right"></i></button><button data-open="EcoPoints"><span class="tile gold" data-icon="tag"></span>Voucher perks<i data-icon="right"></i></button><button data-open="Donate & reuse"><span class="tile blue" data-icon="heart"></span>Donate &amp; reuse<i data-icon="right"></i></button></div>
+</div>
+<nav><button id="home"><i data-icon="home"></i>Home</button><button data-open="Explore"><i data-icon="map"></i>Explore</button><button class="plus" data-icon="plus" aria-label="List waste" data-open="List waste"></button><button data-open="Activity"><i data-icon="activity"></i>Activity</button><button data-open="Profile"><i data-icon="person"></i>Profile</button></nav>
+</div></section></main>
+<script>
+const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];
+const icons={arrow:'M4 12h16m-6-6 6 6-6 6',back:'M20 12H4m6-6-6 6 6 6',right:'M9 6l6 6-6 6',plus:'M12 4v16M4 12h16',person:'M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21a8 7 0 0 1 16 0',mail:'M3 5h18v14H3zM3 6l9 7 9-7',lock:'M5 10h14v11H5zM8 10V6a4 4 0 0 1 8 0v4m-4 4v3',eye:'M2 12Q12-3 22 12Q12 27 2 12M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',bell:'M4 17h16l-2-4V9a6 6 0 1 0-12 0v4zM10 20q2 3 4 0M12 3V2',heart:'M12 21 3 12C-2 4 8 0 12 7c4-7 14-3 9 5Z',box:'M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5m-9 5v10M7.5 4.5l9 5',map:'M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16m6-14v16',leaf:'M6 18C-4 4 16 6 21 2c0 17-9 20-15 16Zm-3 4 12-12',truck:'M2 17V5h12v12H8m6-9h4l4 5v4h-2M8 18a2 2 0 1 1-4 0 2 2 0 1 1 4 0m12 0a2 2 0 1 1-4 0 2 2 0 1 1 4 0',star:'M12 2l3 7 7 1-5 5 1 7-6-4-6 4 1-7-5-5 7-1z',book:'M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14',tag:'M3 3h9l10 10-9 9L3 12ZM8 8h.2',home:'M3 10l9-8 9 8v11h-6v-7H9v7H3Z',activity:'M4 4h16v17H4zM8 9h8m-8 4h8m-8 4h5',close:'M5 5l14 14M19 5 5 19'};
+function icon(k){return '<svg aria-hidden="true" class="ico" viewBox="0 0 24 24"><path d="'+icons[k]+'"/></svg>'}
+all('[data-icon]').forEach(el=>el.innerHTML=icon(el.dataset.icon));
+all('.phone').forEach(p=>p.insertAdjacentHTML('afterbegin','<div class="status" aria-hidden="true">9:41<svg viewBox="0 0 60 14"><path stroke="currentColor" stroke-width="3" d="M2 12V9m4 3V7m4 5V5m4 7V2"/><path fill="none" stroke="currentColor" stroke-width="2" d="M20 5q7-6 14 0M23 8q4-4 8 0M26 11q1-1 2 0"/><rect x="39" y="2" width="18" height="10" rx="3" fill="none" stroke="currentColor"/><rect x="41" y="4" width="14" height="6" rx="1" fill="currentColor"/></svg></div>'));
+const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+function animate(el){el.classList.remove('enter');void el.offsetHeight;el.classList.add('enter')}
+function go(id){const el=$('#'+id);el.scrollIntoView({behavior:reduced.matches?'instant':'smooth',block:'center'});animate(el.querySelector('.phone'));el.querySelector('button').focus({preventScroll:true})}
+all('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));
+let step=0,start;
+const slides=[['It starts with sorting','Find out what goes together and what needs a separate collection.'],['Choose a pickup time','Add a photo, confirm your pickup point and choose a time that suits you.'],['See your impact','Follow each collection and see how many kilograms you’ve recycled.']];
+slides.forEach((_,i)=>$('.dots').insertAdjacentHTML('beforeend','<button aria-label="Slide '+(i+1)+'"><i></i></button>'));
+function show(n){
+ step=(n+3)%3;
+ all('.dots button').forEach((b,i)=>{b.setAttribute('aria-current',i===step);b.onclick=()=>show(i)});
+ $('#copy h2').textContent=slides[step][0];$('#copy p').textContent=slides[step][1];
+ $('#next').innerHTML=(step===2?'Get started':'Continue')+icon('arrow');
+ all('[data-layer]').forEach((g,i)=>g.style.transform='translate('+[-16,15,-9,6,31][i]*step+'px,'+[-15,4,0,0,-6][i]*step+'px)');
+ animate($('#copy'))
+}
+show(0);$('#next').onclick=()=>step===2?go('account'):show(step+1);$('#prev').onclick=()=>show(step-1);
+$('.scene').onpointerdown=e=>{start=e.clientX;e.currentTarget.setPointerCapture(e.pointerId)};
+$('.scene').onpointerup=e=>{if(Math.abs(start-e.clientX)>30)show(step+(start>e.clientX?1:-1))};
+all('.seg button').forEach((b,i)=>b.onclick=()=>{
+ $('.auth').classList.toggle('register',!!i);
+ all('.seg button').forEach((a,j)=>{a.classList.toggle('selected',j===i);a.setAttribute('aria-pressed',i===j)});
+ $('#fullname').hidden=!i;$('#reset').hidden=!!i;$('#greeting').textContent=i?'Create your account':'Welcome back';$('#hint').textContent=i?'Start recycling with EcoNexus.':'Sign in to manage your pickups.';
+ $('#remember').textContent=i?'I agree to the terms and privacy policy':'Keep me signed in';
+ $('#submit').innerHTML=(i?'Create account':'Sign in')+icon('arrow');animate($('form'))
+});
+$('#eye').onclick=()=>{const p=$('#pass');p.type=p.type==='text'?'password':'text';$('#eye').setAttribute('aria-label',p.type==='text'?'Hide password':'Show password')};
+$('form').onsubmit=e=>{e.preventDefault();e.target.reset();go('dashboard')};
+const details={'Track pickup':'Plastic bottles · 5 kg. Your hauler has accepted the request. Pickup is scheduled for today between 2 and 4 pm.',Notifications:'Your pickup was confirmed for this afternoon.','Explore':'Nearby centers and available haulers will appear here when you select a town.','Profile':'Nirmal · Household account','Donate & reuse':'Browse free items in your town or offer something you no longer need.','Recycling guide':'Plastic bottles · Empty, rinse and dry them. Check whether your center accepts caps separately.','List waste':'Start with a photo, then select the material and estimate its weight.',Activity:'8 completed pickups · 42.5 kg recycled. Your last collection was 3 kg of paper.',EcoPoints:'1,250 points available. Verified pickups earn points that you can redeem for partner vouchers.','Reset password':'In the app, you’ll receive an email with a link to reset your password.'};
+function sheet(b,title){
+ const el=document.createElement('div');el.className='sheet';el.innerHTML='<div class="enter" role="dialog" aria-label="'+title+'"><div class="between"><h2>'+title+'</h2><button class="round" aria-label="Close">'+icon('close')+'</button></div><p>'+details[title]+'</p><small>Sample data · No changes saved</small><button class="btn">Done</button></div>';
+ b.closest('.phone').append(el);const close=()=>{el.remove();b.focus({preventScroll:true})};el.onclick=e=>{if(e.target===el||e.target.closest('button'))close()};el.onkeydown=e=>{if(e.key==='Escape')close()};el.querySelector('button').focus({preventScroll:true})
+}
+$('#reset').onclick=e=>sheet(e.currentTarget,'Reset password');all('[data-open]').forEach(b=>b.onclick=()=>sheet(b,b.dataset.open));$('#home').onclick=()=>$('.scroll').scrollTop=0;
+function setTone(name){
+ if(name==='original')delete document.body.dataset.tone;
+ else document.body.dataset.tone=name;
+ all('[data-pick]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.pick===name)));
+}
+all('[data-pick]').forEach(b=>b.onclick=()=>setTone(b.dataset.pick));
+const initialTone=location.hash.slice(1);
+setTone(['original','sunrise'].includes(initialTone)?initialTone:'mint');
+const viewer=$('#viewer'),canvas=$('#canvas'),design=$('#design');
+function zoomImage(on){
+ canvas.classList.toggle('zoom',on);
+ $('#zoom').textContent=on?'Fit image':'Zoom in';
+ if(!on)canvas.scrollTo(0,0);
+}
+$('#viewImage').onclick=()=>{
+ const selected=$('[data-pick][aria-pressed="true"]');
+ const file={original:'preview.png',mint:'mint.png',sunrise:'sunrise.png'}[selected.dataset.pick];
+ $('#imageTitle').textContent='EcoNexus ? '+selected.textContent;
+ design.alt=selected.textContent+' introduction, sign-in and dashboard samples';
+ design.src=file;
+ $('#save').href=file;
+ $('#save').download='EcoNexus-'+selected.dataset.pick+'.png';
+ viewer.showModal();
+ zoomImage(false);
+};
+$('#zoom').onclick=design.onclick=()=>zoomImage(!canvas.classList.contains('zoom'));
+$('#dismiss').onclick=()=>viewer.close();
+viewer.onclick=e=>{if(e.target===viewer)viewer.close()};
+</script></html>

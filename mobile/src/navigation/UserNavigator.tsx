@@ -6,17 +6,19 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 
 import DashboardScreen from '../screens/user/DashboardScreen';
 import SuggestedCollectorsScreen from '../screens/user/SuggestedCollectorsScreen';
-import CreateWasteListingScreen from '../screens/user/CreateWasteListingScreen';
-import MyListingsScreen from '../screens/user/MyListingsScreen';
+import type { NavigatorScreenParams } from '@react-navigation/native';
+import type { WasteStackParamList } from './WasteNavigator';
+import WasteNavigator from './WasteNavigator';
 import PickupTrackingScreen from '../screens/user/PickupTrackingScreen';
 import ProfileStackNavigator from './ProfileStackNavigator';
 import { TabIcon } from './tabBar';
+
 
 export type UserTabParamList = {
   Dashboard: undefined;
   Explore: undefined;
   ListWaste: undefined;
-  Activity: undefined;
+  Activity: NavigatorScreenParams<WasteStackParamList> | undefined;
   ProfileTab: undefined;
   TrackTab?: { pickupId?: string } | undefined;
   WasteTab?: undefined;
@@ -81,7 +83,13 @@ export default function UserNavigator() {
       {/* 3. Center Raised FAB (List Waste) */}
       <Tab.Screen
         name="ListWaste"
-        component={CreateWasteListingScreen}
+        component={WasteNavigator}
+        listeners={({ navigation }) => ({
+          tabPress: (event) => {
+            event.preventDefault();
+            navigation.navigate('Activity', { screen: 'AddListing', initial: false });
+          },
+        })}
         options={{
           tabBarLabel: 'List Waste',
           tabBarButton: (props) => <CenterActionButton {...props} />,
@@ -91,7 +99,7 @@ export default function UserNavigator() {
       {/* 4. Activity */}
       <Tab.Screen
         name="Activity"
-        component={MyListingsScreen}
+        component={WasteNavigator}
         options={{
           tabBarLabel: 'Activity',
           tabBarIcon: ({ focused, color, size }) => (

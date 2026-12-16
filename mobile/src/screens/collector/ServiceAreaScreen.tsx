@@ -29,10 +29,28 @@ interface WasteStream {
   icon: string;
 }
 
+const WEEKDAYS = [
+  { code: 'MON', label: 'M' },
+  { code: 'TUE', label: 'T' },
+  { code: 'WED', label: 'W' },
+  { code: 'THU', label: 'T' },
+  { code: 'FRI', label: 'F' },
+  { code: 'SAT', label: 'S' },
+  { code: 'SUN', label: 'S' },
+];
+
+const RADIUS_PRESETS = [
+  { label: 'Handcart 5km', km: 5 },
+  { label: 'Default 8.5km', km: 8.5 },
+  { label: 'Van 12km', km: 12 },
+  { label: '25km Regional', km: 25 },
+];
+
 export default function ServiceAreaScreen() {
   const [profile, setProfile] = useState<CollectorProfile | null>(null);
   const [isOperationalActive, setIsOperationalActive] = useState(true);
-  const [selectedRadius, setSelectedRadius] = useState('8.5 km');
+  const [selectedRadiusKm, setSelectedRadiusKm] = useState(8.5);
+  const [primaryZone, setPrimaryZone] = useState('Ratnapura Central & East');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
@@ -104,15 +122,40 @@ export default function ServiceAreaScreen() {
     },
   ]);
 
-  // Operating days
-  const [activeDays, setActiveDays] = useState(['M', 'T', 'W', 'T', 'F']);
-  const allDays = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+  // Operating days & shift window
+  const [activeDays, setActiveDays] = useState(['MON', 'TUE', 'WED', 'THU', 'FRI']);
+  const [shiftStart, setShiftStart] = useState('08:00 AM');
+  const [shiftEnd, setShiftEnd] = useState('05:30 PM');
 
   useEffect(() => {
     async function loadData() {
       try {
         const data = await collectorService.getProfile();
         setProfile(data);
+        if (typeof data.is_available === 'boolean') {
+          setIsOperationalActive(data.is_available);
+        }
+        if (data.service_area_radius_km) {
+          setSelectedRadiusKm(Number(data.service_area_radius_km));
+        }
+        if (data.primary_zone) {
+          setPrimaryZone(data.primary_zone);
+        }
+        if (Array.isArray(data.sub_zones)) {
+          setKuruwitaNorth(data.sub_zones.includes('Kuruwita North'));
+          setKahawattaCorridor(data.sub_zones.includes('Kahawatta Road Corridor'));
+        }
+        if (Array.isArray(data.accepted_waste_streams)) {
+          const accepted = data.accepted_waste_streams;
+          setWasteStreams((prev) =>
+            prev.map((s) => ({ ...s, enabled: accepted.includes(s.id) }))
+          );
+        }
+        if (Array.isArray(data.operating_days)) {
+          setActiveDays(data.operating_days);
+        }
+        if (data.shift_start) setShiftStart(data.shift_start);
+        if (data.shift_end) setShiftEnd(data.shift_end);
       } catch {
         // Fallback profile
       } finally {
@@ -122,14 +165,10 @@ export default function ServiceAreaScreen() {
     loadData();
   }, []);
 
-  const toggleDay = (day: string, index: number) => {
-    const key = `${day}-${index}`;
-    // Toggle simple inclusion
-    if (activeDays.includes(day)) {
-      setActiveDays(activeDays.filter((d) => d !== day));
-    } else {
-      setActiveDays([...activeDays, day]);
-    }
+  const toggleDay = (dayCode: string) => {
+    setActiveDays((prev) =>
+      prev.includes(dayCode) ? prev.filter((d) => d !== dayCode) : [...prev, dayCode]
+    );
   };
 
   const toggleStream = (id: string) => {
@@ -141,13 +180,26 @@ export default function ServiceAreaScreen() {
   const handleSave = async () => {
     try {
       setSaving(true);
-      await collectorService.updateProfile({
+      const subZones: string[] = [];
+      if (kuruwitaNorth) subZones.push('Kuruwita North');
+      if (kahawattaCorridor) subZones.push('Kahawatta Road Corridor');
+      const acceptedWasteStreams = wasteStreams.filter((s) => s.enabled).map((s) => s.id);
+
+      const updated = await collectorService.updateProfile({
         isAvailable: isOperationalActive,
+        serviceAreaRadiusKm: selectedRadiusKm,
+        primaryZone,
+        subZones,
+        acceptedWasteStreams,
+        operatingDays: activeDays,
+        shiftStart,
+        shiftEnd,
       });
-      const activeCount = wasteStreams.filter((s) => s.enabled).length;
-      const msg = `Service Area & Dispatch Parameters Updated!\n• Operational: ${
-        isOperationalActive ? 'ACTIVE' : 'INACTIVE'
-      }\n• Primary Hub: Sector 04 Hub (${selectedRadius})\n• Active Streams: ${activeCount} accepted\n• Operating Shift: 08:00 AM - 05:30 PM`;
+      setProfile((prev) => (prev ? { ...prev, ...updated } : updated));
+
+      const msg = `Service Area & Dispatch Parameters Saved!\n• Operational: ${
+        isOperationalActive ? 'ACTIVE' : 'PAUSED'
+      }\n• Primary Zone: ${primaryZone} (${selectedRadiusKm} km)\n• Active Streams: ${acceptedWasteStreams.length} accepted\n• Operating Days: ${activeDays.length} days/wk (${shiftStart} - ${shiftEnd})`;
 
       if (Platform.OS === 'web') {
         window.alert(msg);
@@ -222,7 +274,7 @@ export default function ServiceAreaScreen() {
               <Text style={styles.hubBadgeText}>Sector 04 Hub</Text>
             </View>
             <View style={styles.radiusTag}>
-              <Text style={styles.radiusTagText}>8.5 km</Text>
+              <Text style={styles.radiusTagText}>{selectedRadiusKm} km</Text>
             </View>
           </View>
 
@@ -238,13 +290,13 @@ export default function ServiceAreaScreen() {
             <View style={styles.radarPulseLine} />
           </View>
 
-          <Text style={styles.radarFooterNote}>Base Operations • Ratnapura Central & East</Text>
+          <Text style={styles.radarFooterNote}>Base Operations • {primaryZone}</Text>
         </View>
 
         {/* Primary Zone */}
         <View style={styles.zoneRow}>
           <Text style={styles.zoneLabel}>PRIMARY ZONE</Text>
-          <Text style={styles.zoneValue}>Ratnapura Central & East</Text>
+          <Text style={styles.zoneValue}>{primaryZone}</Text>
           <Text style={styles.zoneMeta}>Base Operations • Sector 04</Text>
         </View>
 
@@ -252,19 +304,19 @@ export default function ServiceAreaScreen() {
         <View style={styles.radiusSelectSection}>
           <View style={styles.radiusHeaderRow}>
             <Text style={styles.smallSectionLabel}>Coverage Dispatch Radius:</Text>
-            <Text style={styles.radiusActiveValue}>8.5 km</Text>
+            <Text style={styles.radiusActiveValue}>{selectedRadiusKm} km</Text>
           </View>
           <View style={styles.radiusPillsRow}>
-            {['Handcart 5km', 'Van 12km', '25km Regional'].map((item) => {
-              const isSelected = item.includes('12km') || selectedRadius === item;
+            {RADIUS_PRESETS.map((preset) => {
+              const isSelected = Math.abs(selectedRadiusKm - preset.km) < 0.05;
               return (
                 <TouchableOpacity
-                  key={item}
+                  key={preset.label}
                   style={[styles.radiusPill, isSelected && styles.radiusPillActive]}
-                  onPress={() => setSelectedRadius(item)}
+                  onPress={() => setSelectedRadiusKm(preset.km)}
                 >
                   <Text style={[styles.radiusPillText, isSelected && styles.radiusPillTextActive]}>
-                    {item}
+                    {preset.label}
                   </Text>
                 </TouchableOpacity>
               );
@@ -327,7 +379,9 @@ export default function ServiceAreaScreen() {
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <Text style={styles.cardTitle}>Accepted Waste Streams</Text>
               <View style={styles.countPill}>
-                <Text style={styles.countPillText}>4 Active</Text>
+                <Text style={styles.countPillText}>
+                  {wasteStreams.filter((s) => s.enabled).length} Active
+                </Text>
               </View>
             </View>
             <Text style={styles.cardSubtitle}>Filter load rates & vehicle compliance</Text>
@@ -370,16 +424,16 @@ export default function ServiceAreaScreen() {
 
         {/* Days of Week Row */}
         <View style={styles.daysRow}>
-          {allDays.map((d, idx) => {
-            const isSelected = idx < 5; // Monday through Friday default
+          {WEEKDAYS.map((day) => {
+            const isSelected = activeDays.includes(day.code);
             return (
               <TouchableOpacity
-                key={idx}
+                key={day.code}
                 style={[styles.dayCircle, isSelected && styles.dayCircleActive]}
-                onPress={() => toggleDay(d, idx)}
+                onPress={() => toggleDay(day.code)}
               >
                 <Text style={[styles.dayCircleText, isSelected && styles.dayCircleTextActive]}>
-                  {d}
+                  {day.label}
                 </Text>
               </TouchableOpacity>
             );
@@ -390,11 +444,11 @@ export default function ServiceAreaScreen() {
         <View style={styles.shiftBoxesRow}>
           <View style={styles.shiftBox}>
             <Text style={styles.shiftBoxLabel}>SHIFT WINDOW • STARTS</Text>
-            <Text style={styles.shiftBoxTime}>08:00 AM</Text>
+            <Text style={styles.shiftBoxTime}>{shiftStart}</Text>
           </View>
           <View style={styles.shiftBox}>
             <Text style={styles.shiftBoxLabel}>SHIFT WINDOW • ENDS</Text>
-            <Text style={styles.shiftBoxTime}>05:30 PM</Text>
+            <Text style={styles.shiftBoxTime}>{shiftEnd}</Text>
           </View>
         </View>
 

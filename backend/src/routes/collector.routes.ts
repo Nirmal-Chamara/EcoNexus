@@ -9,10 +9,19 @@ import { validateRequest } from '../middleware/validation.middleware';
 import {
   updateCollectorLocationSchema,
   updateCollectorProfileSchema,
+  optimizedRouteQuerySchema,
 } from '../validators/collector.validator';
 
 const router = Router();
 router.use(authenticate, requireActive);
+
+// Keep the search point out of URL access logs. This never updates a profile.
+router.post(
+  '/nearby',
+  authorize('USER'),
+  validateRequest(updateCollectorLocationSchema),
+  CollectorController.nearby
+);
 
 // 1. Update live GPS location
 router.put(
@@ -49,6 +58,14 @@ router.get(
   '/stats',
   authorize('COLLECTOR', 'ADMIN'),
   CollectorController.getStats
+);
+
+// 6. Compute multi-stop TSP optimized route across active pickups
+router.get(
+  '/route',
+  authorize('COLLECTOR', 'ADMIN'),
+  validateRequest(optimizedRouteQuerySchema),
+  CollectorController.getOptimizedRoute
 );
 
 export default router;

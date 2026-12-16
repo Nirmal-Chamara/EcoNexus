@@ -38,6 +38,9 @@ export interface WasteListing {
   status: ListingStatus;
   images?: ListingImage[];
   created_at?: string;
+  request_id?: string | null;
+  estimated_points?: number;
+  estimated_value?: number;
 }
 
 // What we send when creating or editing a listing

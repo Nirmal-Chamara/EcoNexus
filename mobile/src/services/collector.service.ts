@@ -1,6 +1,8 @@
 import { apiClient } from './api';
 import {
   CollectorProfile,
+  CollectorStats,
+  OptimizedRoutePlan,
   UpdateCollectorProfileDto,
   UpdateLocationDto,
   PickupRequest,
@@ -42,6 +44,24 @@ export const collectorService = {
    */
   async getAssignedPickups(): Promise<PickupRequest[]> {
     const res = await apiClient.get<ApiResponse<PickupRequest[]>>('/collector/pickups');
+    return res.data.data;
+  },
+
+  /**
+   * GET /collector/stats — Fetch collector metrics & earnings stats
+   */
+  async getStats(): Promise<CollectorStats> {
+    const res = await apiClient.get<ApiResponse<CollectorStats>>('/collector/stats');
+    return res.data.data;
+  },
+
+  /**
+   * GET /collector/route — Compute TSP optimized sequence across active pickups
+   */
+  async getOptimizedRoute(lat?: number, lng?: number): Promise<OptimizedRoutePlan> {
+    const res = await apiClient.get<ApiResponse<OptimizedRoutePlan>>('/collector/route', {
+      params: lat !== undefined && lng !== undefined ? { lat, lng } : undefined,
+    });
     return res.data.data;
   },
 };

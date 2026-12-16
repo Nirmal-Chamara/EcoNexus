@@ -25,7 +25,7 @@ export class MatchingService {
     const query = `
       SELECT 
         c.user_id, c.vehicle_type, c.vehicle_capacity, c.is_available, 
-        c.rating, c.completed_pickups,
+        c.rating, c.completed_pickups, c.accepted_waste_streams,
         u.name, u.email, u.phone, u.status AS account_status,
         ST_Y(c.current_location::geometry) AS latitude,
         ST_X(c.current_location::geometry) AS longitude,
@@ -64,6 +64,9 @@ export class MatchingService {
       completedPickups: Number(r.completed_pickups) || 0,
       activeStopsCount: Number(r.active_stops_count) || 0,
       currentRouteLoadKg: Number(r.current_route_load_kg) || 0,
+      acceptedStreams: Array.isArray(r.accepted_waste_streams)
+        ? r.accepted_waste_streams
+        : undefined,
     }));
   }
 
