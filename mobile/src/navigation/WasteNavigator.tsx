@@ -11,7 +11,7 @@ export type WasteStackParamList = {
   RequestDetails: { id: string };
   MyListings: undefined;
   Categories: undefined;
-  AddListing: { categoryId?: number; categoryName?: string } | undefined;
+  AddListing: { categoryId?: number; categoryName?: string; photoUri?: string } | undefined;
   RequestCollection: { listingIds: string[] };
   ListingDetail: { id: string };
   EditListing: { id: string };
@@ -54,8 +54,10 @@ export default function WasteNavigator() {
         options={{ title: 'Choose a category' }}
       />
       <Stack.Screen name="AddListing" options={{ title: 'Create Listing' }}>
-        {({ navigation }) => (
+        {({ navigation, route }) => (
           <CreateListingScreen
+            key={route.params?.photoUri}
+            initialPhoto={route.params?.photoUri}
             onDone={(id, goNext) =>
               goNext
                 ? navigation.replace('RequestCollection', { listingIds: [id] })

@@ -53,18 +53,19 @@ const CATEGORY_ICONS: Record<string, keyof typeof Ionicons.glyphMap> = {
 };
 
 type Props = {
+  initialPhoto?: string;
   listingId?: string; // set when editing an existing listing
   onDone: (listingId: string, goNext: boolean) => void;
 };
 
-export default function CreateListingScreen({ listingId, onDone }: Props) {
+export default function CreateListingScreen({ listingId, initialPhoto, onDone }: Props) {
   const editing = !!listingId;
 
   const [categories, setCategories] = useState<WasteCategory[]>([]);
   const [loadingCats, setLoadingCats] = useState(true);
   const [loadingListing, setLoadingListing] = useState(editing);
   const [currentStatus, setCurrentStatus] = useState<'draft' | 'active'>('draft');
-  const [photos, setPhotos] = useState<string[]>([]); // local file paths or existing https URLs
+  const [photos, setPhotos] = useState<string[]>(initialPhoto ? [initialPhoto] : []); // local file paths or existing https URLs
   const [categoryId, setCategoryId] = useState<number | null>(null);
   const [weight, setWeight] = useState(5);
   const [size, setSize] = useState<ContainerSize>('medium');
