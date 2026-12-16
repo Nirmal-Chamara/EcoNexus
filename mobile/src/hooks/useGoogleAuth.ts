@@ -3,6 +3,10 @@ import { Platform } from 'react-native';
 import * as WebBrowser from 'expo-web-browser';
 import * as AuthSession from 'expo-auth-session';
 import * as Crypto from 'expo-crypto';
+import {
+  GoogleSignin,
+  statusCodes,
+} from '@react-native-google-signin/google-signin';
 import { env } from '../config/env';
 import { useAuth } from './useAuth';
 import { mapApiError } from '../utils/errorMapper';
@@ -34,15 +38,23 @@ function getGoogleClientId(): string {
   return env.GOOGLE_WEB_CLIENT_ID || '';
 }
 
+function isPlatformConfigured(requiresNonce: boolean): boolean {
+  if (Platform.OS === 'web' || requiresNonce) {
+    return Boolean(getGoogleClientId());
+  }
+  if (Platform.OS === 'ios') {
+    return Boolean(env.GOOGLE_WEB_CLIENT_ID && env.GOOGLE_IOS_CLIENT_ID);
+  }
+  return Boolean(env.GOOGLE_WEB_CLIENT_ID);
+}
+
 function getRedirectUri(): string {
-  // Allow explicit override via environment variable if needed
   if (process.env.EXPO_PUBLIC_GOOGLE_REDIRECT_URI) {
     return process.env.EXPO_PUBLIC_GOOGLE_REDIRECT_URI;
   }
 
   if (Platform.OS === 'web') {
     if (typeof window !== 'undefined' && window.location) {
-      // Use standard origin (e.g. http://localhost:8081)
       return window.location.origin || `${window.location.protocol}//${window.location.host}`;
     }
     return 'http://localhost:8081';
@@ -60,14 +72,15 @@ export interface UseGoogleAuthResult {
   isConfigured: boolean;
 }
 
-export function useGoogleAuth(options?: { onIdentity?: (idToken: string, nonce: string) => Promise<void> }): UseGoogleAuthResult {
+export function useGoogleAuth(options?: {
+  onIdentity?: (idToken: string, nonce: string) => Promise<void>;
+}): UseGoogleAuthResult {
   const { signInWithGoogle } = useAuth();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const clientId = getGoogleClientId();
-  const isConfigured = Boolean(clientId);
   const onIdentity = options?.onIdentity;
+  const isConfigured = isPlatformConfigured(Boolean(onIdentity));
 
   const promptGoogleSignIn = useCallback(
     async (keepSignedIn = true, role?: string): Promise<void> => {
@@ -75,17 +88,17 @@ export function useGoogleAuth(options?: { onIdentity?: (idToken: string, nonce: 
       setLoading(true);
 
       try {
-        const activeClientId = getGoogleClientId();
+        const useAuthSession = Platform.OS === 'web' || Boolean(onIdentity);
+        if (!isPlatformConfigured(Boolean(onIdentity))) {
+          throw new Error(
+            'Google Sign-In is not configured for this platform. Please use email sign-in.'
+          );
+        }
 
-        if (activeClientId) {
+        if (useAuthSession) {
+          const activeClientId = getGoogleClientId();
           const redirectUri = getRedirectUri();
-          if (__DEV__) {
-            console.log('[GoogleAuth] Initiating Google Sign-In with:');
-            console.log('  Client ID:', activeClientId);
-            console.log('  Redirect URI:', redirectUri);
-          }
           const nonce = Crypto.randomUUID();
-
           const request = await AuthSession.loadAsync(
             {
               clientId: activeClientId,
@@ -106,12 +119,9 @@ export function useGoogleAuth(options?: { onIdentity?: (idToken: string, nonce: 
           );
 
           const result = await request.promptAsync(GOOGLE_DISCOVERY);
-
           if (result.type === 'cancel' || result.type === 'dismiss') {
-            setLoading(false);
             return;
           }
-
           if (result.type === 'success') {
             const idToken = result.params?.id_token;
             if (!idToken) {
@@ -121,16 +131,37 @@ export function useGoogleAuth(options?: { onIdentity?: (idToken: string, nonce: 
             else await signInWithGoogle(idToken, keepSignedIn, role, nonce);
             return;
           }
-
           if (result.type === 'error') {
             throw new Error(result.error?.message || 'Google authentication failed.');
           }
-        } else {
-          throw new Error(
-            'Google Sign-In is not configured for this platform. Please use email sign-in.'
-          );
+          return;
         }
+
+        GoogleSignin.configure({
+          webClientId: env.GOOGLE_WEB_CLIENT_ID,
+          iosClientId: env.GOOGLE_IOS_CLIENT_ID || undefined,
+        });
+
+        if (Platform.OS === 'android') {
+          await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
+        }
+
+        const response = await GoogleSignin.signIn();
+        if (response.type === 'cancelled') {
+          return;
+        }
+
+        const idToken = response.data.idToken;
+        if (!idToken) {
+          throw new Error('No ID token returned from Google.');
+        }
+
+        await signInWithGoogle(idToken, keepSignedIn, role);
       } catch (err: unknown) {
+        const code = (err as { code?: string } | null)?.code;
+        if (code === statusCodes.SIGN_IN_CANCELLED) {
+          return;
+        }
         setError(mapApiError(err, 'Failed to sign in with Google.'));
       } finally {
         setLoading(false);
