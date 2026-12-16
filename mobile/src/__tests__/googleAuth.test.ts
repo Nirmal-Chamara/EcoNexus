@@ -4,6 +4,7 @@ import { useGoogleAuth } from '../hooks/useGoogleAuth';
 import { env } from '../config/env';
 import { useAuth } from '../hooks/useAuth';
 import * as AuthSession from 'expo-auth-session';
+import { GoogleSignin } from '@react-native-google-signin/google-signin';
 
 jest.mock('../hooks/useAuth', () => ({ useAuth: jest.fn() }));
 jest.mock('expo-web-browser', () => ({ maybeCompleteAuthSession: jest.fn() }));
@@ -13,6 +14,16 @@ jest.mock('expo-auth-session', () => ({
   makeRedirectUri: () => 'econexus://',
   ResponseType: { IdToken: 'id_token' },
 }));
+jest.mock('@react-native-google-signin/google-signin', () => ({
+  GoogleSignin: {
+    configure: jest.fn(),
+    hasPlayServices: jest.fn(),
+    signIn: jest.fn(),
+  },
+  statusCodes: {
+    SIGN_IN_CANCELLED: 'SIGN_IN_CANCELLED',
+  },
+}));
 jest.mock('../config/env', () => ({
   env: {
     IS_DEV: true,
@@ -21,14 +32,20 @@ jest.mock('../config/env', () => ({
     GOOGLE_IOS_CLIENT_ID: '',
   },
 }));
-const signIn = jest.fn<(idToken: string, keepSignedIn?: boolean, role?: string, nonce?: string) => Promise<void>>();
+
+const signIn = jest.fn<
+  (idToken: string, keepSignedIn?: boolean, role?: string, nonce?: string) => Promise<void>
+>();
+
 beforeEach(() => {
   jest.clearAllMocks();
   env.GOOGLE_WEB_CLIENT_ID = '';
   env.GOOGLE_ANDROID_CLIENT_ID = '';
   env.GOOGLE_IOS_CLIENT_ID = '';
   jest.mocked(useAuth).mockReturnValue({ signInWithGoogle: signIn } as never);
+  jest.mocked(GoogleSignin.hasPlayServices).mockResolvedValue(true);
 });
+
 test('missing platform configuration never signs in as a demo account, including development', async () => {
   const { result } = renderHook(() => useGoogleAuth());
   await act(async () => {
@@ -37,7 +54,7 @@ test('missing platform configuration never signs in as a demo account, including
   expect(result.current.isConfigured).toBe(false);
   expect(result.current.error).toBeTruthy();
   expect(signIn).not.toHaveBeenCalled();
-  expect(AuthSession.loadAsync).not.toHaveBeenCalled();
+  expect(GoogleSignin.signIn).not.toHaveBeenCalled();
 });
 
 test('linking delivers Google proof and nonce to its callback without replacing the signed-in session', async () => {
@@ -45,11 +62,9 @@ test('linking delivers Google proof and nonce to its callback without replacing 
     env.GOOGLE_IOS_CLIENT_ID =
     env.GOOGLE_ANDROID_CLIENT_ID =
       'platform-client';
-  jest
-    .mocked(AuthSession.loadAsync)
-    .mockResolvedValue({
-      promptAsync: async () => ({ type: 'success', params: { id_token: 'provider-token' } }),
-    } as never);
+  jest.mocked(AuthSession.loadAsync).mockResolvedValue({
+    promptAsync: async () => ({ type: 'success', params: { id_token: 'provider-token' } }),
+  } as never);
   const onIdentity = jest.fn<(token: string, nonce: string) => Promise<void>>();
   const { result } = renderHook(() => useGoogleAuth({ onIdentity }));
   await act(async () => {
@@ -59,26 +74,20 @@ test('linking delivers Google proof and nonce to its callback without replacing 
   expect(signIn).not.toHaveBeenCalled();
 });
 
-test('normal sign-in passes the request nonce with the verified-token exchange', async () => {
+test('normal sign-in exchanges the verified Google ID token via native SDK', async () => {
   env.GOOGLE_WEB_CLIENT_ID =
     env.GOOGLE_IOS_CLIENT_ID =
     env.GOOGLE_ANDROID_CLIENT_ID =
       'platform-client';
-  jest
-    .mocked(AuthSession.loadAsync)
-    .mockResolvedValue({
-      promptAsync: async () => ({ type: 'success', params: { id_token: 'provider-token' } }),
-    } as never);
+  jest.mocked(GoogleSignin.signIn).mockResolvedValue({
+    type: 'success',
+    data: { idToken: 'provider-token' },
+  } as never);
   const { result } = renderHook(() => useGoogleAuth());
   await act(async () => {
     await result.current.promptGoogleSignIn(true, 'COLLECTOR');
   });
-  expect(signIn).toHaveBeenCalledWith(
-    'provider-token',
-    true,
-    'COLLECTOR',
-    'request-nonce-123456789'
-  );
+  expect(signIn).toHaveBeenCalledWith('provider-token', true, 'COLLECTOR');
 });
 
 test('provider cancellation does not invoke linking or sign-in', async () => {
@@ -86,15 +95,11 @@ test('provider cancellation does not invoke linking or sign-in', async () => {
     env.GOOGLE_IOS_CLIENT_ID =
     env.GOOGLE_ANDROID_CLIENT_ID =
       'platform-client';
-  jest
-    .mocked(AuthSession.loadAsync)
-    .mockResolvedValue({ promptAsync: async () => ({ type: 'cancel' }) } as never);
-  const onIdentity = jest.fn<(token: string, nonce: string) => Promise<void>>();
-  const { result } = renderHook(() => useGoogleAuth({ onIdentity }));
+  jest.mocked(GoogleSignin.signIn).mockResolvedValue({ type: 'cancelled', data: null } as never);
+  const { result } = renderHook(() => useGoogleAuth());
   await act(async () => {
     await result.current.promptGoogleSignIn();
   });
-  expect(onIdentity).not.toHaveBeenCalled();
   expect(signIn).not.toHaveBeenCalled();
   expect(result.current.isLoading).toBe(false);
 });
