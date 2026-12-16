@@ -42,7 +42,13 @@
           "color": "#22C55E"
         }
       ],
-      "expo-font"
+      "expo-font",
+      [
+        "@react-native-google-signin/google-signin",
+        {
+          "iosUrlScheme": "com.googleusercontent.apps.49217448520-208gq92hpbbnsqlok3uaub5i6604vrtu"
+        }
+      ]
     ],
     "extra": {
       "eas": {
