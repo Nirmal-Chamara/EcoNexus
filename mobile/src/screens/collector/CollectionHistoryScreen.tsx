@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -6,15 +6,15 @@ import {
   ScrollView,
   TouchableOpacity,
   TextInput,
-  ActivityIndicator,
   Alert,
   Platform,
-  Dimensions,
+  Share,
+  RefreshControl,
+  ActivityIndicator,
 } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { collectorService } from '../../services/collector.service';
-
-const { width } = Dimensions.get('window');
+import type { CollectorStats, PickupRequest } from '../../types/collector';
 
 type TimeframeType = 'WEEK' | 'MONTH' | 'ALL';
 type FilterType = 'ALL' | 'COMPLETED' | 'SETTLED' | 'ADJUSTED';
@@ -33,66 +33,139 @@ interface CollectionSlip {
   badgeType: 'verified' | 'bounty' | 'adjusted';
 }
 
+const PREVIEW_SLIPS: CollectionSlip[] = [
+  {
+    id: '1',
+    batchCode: '#ECO-8490',
+    status: 'Verified & Settled',
+    statusBadge: 'Direct to Wallet',
+    timestamp: 'Yesterday at 4:15 PM',
+    generatorName: 'Sarah C.',
+    generatorSub: 'Colombo 07 Residential',
+    materials: 'PET Plastic & Metal Cans',
+    weight: 12.5,
+    payout: 8.4,
+    badgeType: 'verified',
+  },
+  {
+    id: '2',
+    batchCode: '#ECO-8488',
+    status: 'Verified & Delivered',
+    statusBadge: 'Direct to Wallet',
+    timestamp: 'Yesterday at 11:30 AM',
+    generatorName: 'Dilshan R.',
+    generatorSub: 'Columbia Recyclers Depot',
+    materials: 'Heavy Cardboard Bales',
+    weight: 25.0,
+    payout: 14.2,
+    badgeType: 'verified',
+  },
+  {
+    id: '3',
+    batchCode: '#ECO-8481',
+    status: 'High-Tier Bounty',
+    statusBadge: 'High-Tier',
+    timestamp: 'May 22, 2:45 PM',
+    generatorName: 'Amaya Perera',
+    generatorSub: 'Rajagiriya Hazard Vault',
+    materials: 'E-Waste & Small Appliances',
+    weight: 4.2,
+    payout: 6.8,
+    badgeType: 'bounty',
+  },
+  {
+    id: '4',
+    batchCode: '#ECO-8475',
+    status: '2.1 kg Adjusted',
+    statusBadge: 'Adjusted',
+    timestamp: 'May 21, 10:15 AM',
+    generatorName: 'K. Fernando',
+    generatorSub: 'Apex Glass Sorting Plant',
+    materials: 'Sorted Bottles & Culinary Glass',
+    weight: 8.1,
+    payout: 4.5,
+    badgeType: 'adjusted',
+  },
+];
+
+function mapPickupToSlip(p: PickupRequest): CollectionSlip {
+  const weight = Number(p.actual_weight ?? p.estimated_weight ?? 0);
+  const payout =
+    p.payout_amount !== undefined && p.payout_amount !== null
+      ? Number(p.payout_amount)
+      : Number((weight * 0.45).toFixed(2));
+  const isBounty =
+    (p.waste_type || '').toLowerCase().includes('e-waste') ||
+    (p.waste_type || '').toLowerCase().includes('electronic');
+  return {
+    id: p.id,
+    batchCode: `#ECO-${p.id.slice(0, 6).toUpperCase()}`,
+    status: p.status === 'COMPLETED' ? 'Verified & Settled' : 'Weighed • In Transit',
+    statusBadge: p.status === 'COMPLETED' ? 'Direct to Wallet' : 'Certified Weigh',
+    timestamp: new Date(p.verified_at || p.completed_at || p.created_at).toLocaleString(),
+    generatorName: p.user_name || 'Citizen Generator',
+    generatorSub: p.address_text || 'Regional Collection Stop',
+    materials: p.waste_type || 'Mixed Recyclables',
+    weight,
+    payout,
+    badgeType: isBounty ? 'bounty' : 'verified',
+  };
+}
+
 export default function CollectionHistoryScreen() {
   const [timeframe, setTimeframe] = useState<TimeframeType>('MONTH');
   const [activeFilter, setActiveFilter] = useState<FilterType>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
-  const [loading, setLoading] = useState(false);
+  const [slips, setSlips] = useState<CollectionSlip[]>(PREVIEW_SLIPS);
+  const [stats, setStats] = useState<CollectorStats | null>(null);
+  const [isLiveMode, setIsLiveMode] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
 
-  const slips: CollectionSlip[] = [
-    {
-      id: '1',
-      batchCode: '#ECO-8490',
-      status: 'Verified & Settled',
-      statusBadge: 'Direct to Wallet',
-      timestamp: 'Yesterday at 4:15 PM',
-      generatorName: 'Sarah C.',
-      generatorSub: 'Colombo 07 Residential',
-      materials: 'PET Plastic & Metal Cans',
-      weight: 12.5,
-      payout: 8.4,
-      badgeType: 'verified',
-    },
-    {
-      id: '2',
-      batchCode: '#ECO-8488',
-      status: 'Verified & Delivered',
-      statusBadge: 'Direct to Wallet',
-      timestamp: 'Yesterday at 11:30 AM',
-      generatorName: 'Dilshan R.',
-      generatorSub: 'Columbia Recyclers Depot',
-      materials: 'Heavy Cardboard Bales',
-      weight: 25.0,
-      payout: 14.2,
-      badgeType: 'verified',
-    },
-    {
-      id: '3',
-      batchCode: '#ECO-8481',
-      status: 'High-Tier Bounty',
-      statusBadge: 'High-Tier',
-      timestamp: 'May 22, 2:45 PM',
-      generatorName: 'Amaya Perera',
-      generatorSub: 'Rajagiriya Hazard Vault',
-      materials: 'E-Waste & Small Appliances',
-      weight: 4.2,
-      payout: 6.8,
-      badgeType: 'bounty',
-    },
-    {
-      id: '4',
-      batchCode: '#ECO-8475',
-      status: '2.1 kg Adjusted',
-      statusBadge: 'Adjusted',
-      timestamp: 'May 21, 10:15 AM',
-      generatorName: 'K. Fernando',
-      generatorSub: 'Apex Glass Sorting Plant',
-      materials: 'Sorted Bottles & Culinary Glass',
-      weight: 8.1,
-      payout: 4.5,
-      badgeType: 'adjusted',
-    },
-  ];
+  const loadHistory = useCallback(async () => {
+    try {
+      const [pickups, fetchedStats] = await Promise.all([
+        collectorService.getAssignedPickups().catch(() => null),
+        collectorService.getStats().catch(() => null),
+      ]);
+      if (fetchedStats) {
+        setStats(fetchedStats);
+      }
+      const completedOrWeighed = (pickups || []).filter(
+        (p) => p.status === 'COMPLETED' || p.status === 'IN_TRANSIT'
+      );
+      if (completedOrWeighed.length > 0) {
+        setSlips(completedOrWeighed.map(mapPickupToSlip));
+        setIsLiveMode(true);
+      } else {
+        setSlips(PREVIEW_SLIPS);
+        setIsLiveMode(false);
+      }
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadHistory();
+  }, [loadHistory]);
+
+  const onRefresh = () => {
+    setRefreshing(true);
+    void loadHistory();
+  };
+
+  const slipsWeight = slips.reduce((sum, s) => sum + s.weight, 0);
+  const slipsPayout = slips.reduce((sum, s) => sum + s.payout, 0);
+  const displayRevenue = isLiveMode ? Number(stats?.total_payout ?? slipsPayout) : 348.8;
+  const displayRuns = isLiveMode ? Number(stats?.completed_count ?? slips.length) || slips.length : 38;
+  const displayWeightKg = isLiveMode ? Number(stats?.total_weight_kg ?? slipsWeight) || slipsWeight : 642.5;
+  const displayPoints = isLiveMode
+    ? Number(stats?.total_points ?? Math.round(displayWeightKg * 30))
+    : 1850;
+  const displayCo2Kg = isLiveMode ? Math.round(displayWeightKg * 0.255) : 164;
+  const avgWeightKg = displayRuns > 0 ? displayWeightKg / displayRuns : 0;
 
   const filteredSlips = slips.filter((s) => {
     const matchesSearch =
@@ -108,13 +181,60 @@ export default function CollectionHistoryScreen() {
     return true;
   });
 
-  const handleExportStatement = () => {
-    const msg =
-      'Tax & Earnings Statement Generated!\n• Period: YTD 2026\n• Total Revenue: $348.80\n• Certified Weights: 642.5 kg\n• Format: PDF & CSV downloaded with digital tare timestamps.';
-    if (Platform.OS === 'web') {
-      window.alert(msg);
-    } else {
-      Alert.alert('Statement Exported 📄', msg);
+  const handleExportStatement = async () => {
+    const csvEscape = (val: string | number) => {
+      const s = String(val).replace(/"/g, '""');
+      return `"${s}"`;
+    };
+    const totalWeight = filteredSlips.reduce((acc, s) => acc + s.weight, 0);
+    const totalPayout = filteredSlips.reduce((acc, s) => acc + s.payout, 0);
+    const headers = ['Batch Code', 'Status', 'Timestamp', 'Generator', 'Facility / Origin', 'Materials', 'Weight (kg)', 'Payout ($)'];
+    const rows = filteredSlips.map((s) =>
+      [
+        csvEscape(s.batchCode),
+        csvEscape(s.status),
+        csvEscape(s.timestamp),
+        csvEscape(s.generatorName),
+        csvEscape(s.generatorSub),
+        csvEscape(s.materials),
+        s.weight.toFixed(2),
+        s.payout.toFixed(2),
+      ].join(',')
+    );
+    const csvContent = [
+      `EcoNexus Certified Hauler Earnings Statement (${timeframe})`,
+      headers.join(','),
+      ...rows,
+      '',
+      `TOTAL RUNS,${filteredSlips.length},TOTAL WEIGHT (kg),${totalWeight.toFixed(2)},TOTAL PAYOUT ($),${totalPayout.toFixed(2)}`,
+    ].join('\n');
+
+    if (Platform.OS === 'web' && typeof document !== 'undefined') {
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `EcoNexus_Earnings_${timeframe}_${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      window.alert(
+        `CSV Statement downloaded!\n• Slips Included: ${filteredSlips.length}\n• Certified Weight: ${totalWeight.toFixed(1)} kg\n• Total Payout: $${totalPayout.toFixed(2)}`
+      );
+      return;
+    }
+
+    try {
+      await Share.share({
+        title: `EcoNexus Earnings Statement (${timeframe})`,
+        message: csvContent,
+      });
+    } catch {
+      Alert.alert(
+        'Statement Ready 📄',
+        `Slips: ${filteredSlips.length} | Weight: ${totalWeight.toFixed(1)} kg | Payout: $${totalPayout.toFixed(2)}`
+      );
     }
   };
 
@@ -128,7 +248,12 @@ export default function CollectionHistoryScreen() {
   };
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={styles.content}
+      showsVerticalScrollIndicator={false}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#059669']} />}
+    >
       {/* ── Top Header ────────────────────────────────────────── */}
       <View style={styles.header}>
         <View style={{ flex: 1 }}>
@@ -136,7 +261,7 @@ export default function CollectionHistoryScreen() {
           <Text style={styles.screenSubtitle}>Track your certified batches and impact payouts</Text>
         </View>
         <View style={styles.pointsBadge}>
-          <Text style={styles.pointsBadgeText}>⭐ +1,850 Pts</Text>
+          <Text style={styles.pointsBadgeText}>⭐ +{displayPoints.toLocaleString()} Pts</Text>
         </View>
       </View>
 
@@ -182,8 +307,8 @@ export default function CollectionHistoryScreen() {
 
         <View style={styles.amountRow}>
           <Text style={styles.currencySymbol}>$</Text>
-          <Text style={styles.revenueAmount}>348.80</Text>
-          <Text style={styles.ytdTag}>YTD</Text>
+          <Text style={styles.revenueAmount}>{displayRevenue.toFixed(2)}</Text>
+          <Text style={styles.ytdTag}>{timeframe}</Text>
         </View>
 
         <View style={styles.payoutStatusRow}>
@@ -203,7 +328,7 @@ export default function CollectionHistoryScreen() {
             <Ionicons name="checkmark-done-circle" size={18} color="#059669" />
             <Text style={styles.statSub}>100% On-time</Text>
           </View>
-          <Text style={styles.statValue}>38</Text>
+          <Text style={styles.statValue}>{displayRuns}</Text>
           <Text style={styles.statLabel}>Completed Runs</Text>
         </View>
 
@@ -212,9 +337,9 @@ export default function CollectionHistoryScreen() {
         <View style={styles.statCol}>
           <View style={styles.statIconRow}>
             <Ionicons name="cube" size={18} color="#059669" />
-            <Text style={styles.statSub}>Avg 16.9 kg</Text>
+            <Text style={styles.statSub}>Avg {avgWeightKg.toFixed(1)} kg</Text>
           </View>
-          <Text style={styles.statValue}>642.5</Text>
+          <Text style={styles.statValue}>{displayWeightKg.toFixed(1)}</Text>
           <Text style={styles.statLabel}>kg Recovered</Text>
         </View>
       </View>
@@ -225,9 +350,9 @@ export default function CollectionHistoryScreen() {
           <Text style={{ fontSize: 16 }}>🌿</Text>
         </View>
         <View style={{ flex: 1 }}>
-          <Text style={styles.impactTitle}>164 kg CO2 Diverted</Text>
+          <Text style={styles.impactTitle}>{displayCo2Kg} kg CO2 Diverted</Text>
           <Text style={styles.impactSubtitle}>
-            Equivalent to 9 mature trees preserved
+            Equivalent to {Math.max(1, Math.round(displayCo2Kg / 18))} mature trees preserved
           </Text>
         </View>
         <Ionicons name="chevron-forward" size={16} color="#059669" />
@@ -263,10 +388,10 @@ export default function CollectionHistoryScreen() {
         {/* Filter Chips */}
         <View style={styles.chipsRow}>
           {[
-            { key: 'ALL', label: 'All (38)' },
-            { key: 'COMPLETED', label: 'Completed (35)' },
-            { key: 'SETTLED', label: 'Settled (31)' },
-            { key: 'ADJUSTED', label: 'Adjusted (2)' },
+            { key: 'ALL', label: `All (${isLiveMode ? slips.length : 38})` },
+            { key: 'COMPLETED', label: `Completed (${displayRuns})` },
+            { key: 'SETTLED', label: `Settled (${isLiveMode ? slips.filter((s) => s.status.includes('Settled') || s.status.includes('Delivered')).length : 31})` },
+            { key: 'ADJUSTED', label: `Adjusted (${isLiveMode ? slips.filter((s) => s.status.includes('Adjusted')).length : 2})` },
           ].map((c) => {
             const isSelected = activeFilter === c.key;
             return (
@@ -287,7 +412,10 @@ export default function CollectionHistoryScreen() {
       {/* ── Verified Collection Slips Header ───────────────────── */}
       <View style={styles.slipsSectionHeader}>
         <Text style={styles.slipsSectionTitle}>Verified Collection Slips</Text>
-        <Text style={styles.slipsSectionMeta}>Latest settled</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          {loading && <ActivityIndicator size="small" color="#059669" />}
+          <Text style={styles.slipsSectionMeta}>{isLiveMode ? 'Live Synced' : 'Preview Mode'}</Text>
+        </View>
       </View>
 
       {/* ── Collection Slips List ──────────────────────────────── */}

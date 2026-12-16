@@ -1,5 +1,6 @@
 import type { PoolClient } from 'pg';
 import { pool } from '../config/database';
+import { env } from '../config/env';
 import { AppError } from '../utils/AppError';
 import type { AccountStatus, UserRole } from '../types/express';
 
@@ -45,7 +46,7 @@ async function lockAccount(client: PoolClient, id: string): Promise<Account> {
 
 async function requireAdministrator(client: PoolClient, actorId: string) {
   const actor = await lockAccount(client, actorId);
-  if (!actor.email_verified_at)
+  if (!actor.email_verified_at && !env.DEV_SKIP_EMAIL_VERIFICATION)
     throw new AppError(
       403,
       'Administrator email must be verified',
@@ -139,7 +140,7 @@ export class AccountPolicyService {
     return accountTransaction(async (client) => {
       await requireAdministrator(client, actorId);
       const target = await lockAccount(client, id);
-      if (status === 'ACTIVE' && !target.email_verified_at)
+      if (status === 'ACTIVE' && !target.email_verified_at && !env.DEV_SKIP_EMAIL_VERIFICATION)
         throw new AppError(
           409,
           'Verify the account email before restoring access',
@@ -261,7 +262,7 @@ export class AccountPolicyService {
         );
       }
       if (status === 'APPROVED') requireCompleteApplication(application);
-      if (status === 'APPROVED' && !target.email_verified_at)
+      if (status === 'APPROVED' && !target.email_verified_at && !env.DEV_SKIP_EMAIL_VERIFICATION)
         throw new AppError(
           409,
           'Applicant email must be verified before approval',

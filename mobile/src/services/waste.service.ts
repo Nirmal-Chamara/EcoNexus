@@ -1,3 +1,4 @@
+import axios from 'axios';
 import { apiClient } from './api';
 import type {
   ListingInput,
@@ -17,6 +18,11 @@ export async function getMyListings(
   scope: 'active' | 'scheduled' | 'history' | 'drafts' = 'active'
 ): Promise<WasteListing[]> {
   const res = await apiClient.get('/waste/listings/mine', { params: { scope } });
+  return res.data.data;
+}
+
+export async function getListing(id: string): Promise<WasteListing> {
+  const res = await apiClient.get(`/waste/listings/${id}`);
   return res.data.data;
 }
 
@@ -53,4 +59,12 @@ export async function updateListing(id: string, input: ListingInput): Promise<Wa
 
 export async function deleteListing(id: string): Promise<void> {
   await apiClient.delete(`/waste/listings/${id}`);
+}
+
+export function errorMessage(e: unknown, fallback = 'Something went wrong.'): string {
+  if (axios.isAxiosError<{ message?: string }>(e)) {
+    return e.response?.data?.message ?? e.message ?? fallback;
+  }
+  if (e instanceof Error) return e.message;
+  return fallback;
 }

@@ -2,3 +2,5 @@
 *.png binary
 *.jpg binary
 *.h5 binary
+# Preserve the exact SQL bytes recorded in schema_migrations.
+backend/migrations/010_community.sql -text

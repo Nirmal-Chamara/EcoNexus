@@ -70,8 +70,8 @@ export class AuthService {
         input.role === 'USER' ? 'ACTIVE' : 'PENDING_VERIFICATION';
 
       const userRes = await client.query(
-        `INSERT INTO users (name, email, password_hash, phone, role, status)
-         VALUES ($1, $2, $3, $4, $5, $6)
+        `INSERT INTO users (name, email, password_hash, phone, role, status, email_verified_at)
+         VALUES ($1, $2, $3, $4, $5, $6, CASE WHEN $7::boolean THEN NOW() ELSE NULL END)
          RETURNING id, name, email, role, status, token_version, email_verified_at`,
         [
           input.name,
@@ -80,6 +80,7 @@ export class AuthService {
           input.phone || null,
           input.role,
           initialStatus,
+          env.DEV_SKIP_EMAIL_VERIFICATION,
         ]
       );
 
@@ -93,7 +94,9 @@ export class AuthService {
         );
       }
 
-      await EmailChallengeService.enqueue(client, user, 'VERIFY_EMAIL');
+      if (!env.DEV_SKIP_EMAIL_VERIFICATION) {
+        await EmailChallengeService.enqueue(client, user, 'VERIFY_EMAIL');
+      }
       // Issue a restricted session until email ownership is confirmed.
       const rawRefreshToken = generateRefreshToken();
       const hashedRefreshToken = hashToken(rawRefreshToken);
@@ -123,7 +126,8 @@ export class AuthService {
           email: user.email,
           role: user.role,
           status: user.status,
-          emailVerified: Boolean(user.email_verified_at),
+          emailVerified:
+            env.DEV_SKIP_EMAIL_VERIFICATION || Boolean(user.email_verified_at),
         },
         accessToken,
         refreshToken: rawRefreshToken,
@@ -210,7 +214,8 @@ export class AuthService {
           email: user.email,
           role: user.role,
           status: user.status,
-          emailVerified: Boolean(user.email_verified_at),
+          emailVerified:
+            env.DEV_SKIP_EMAIL_VERIFICATION || Boolean(user.email_verified_at),
         },
         accessToken,
         refreshToken: rawRefreshToken,
@@ -479,7 +484,7 @@ export class AuthService {
           ]
         );
         user = insertRes.rows[0];
-        if (!user.email_verified_at)
+        if (!user.email_verified_at && !env.DEV_SKIP_EMAIL_VERIFICATION)
           await EmailChallengeService.enqueue(client, user, 'VERIFY_EMAIL');
 
         if (role === 'COLLECTOR' || role === 'RECYCLING_CENTER') {
@@ -520,7 +525,8 @@ export class AuthService {
           email: user.email,
           role: user.role,
           status: user.status,
-          emailVerified: Boolean(user.email_verified_at),
+          emailVerified:
+            env.DEV_SKIP_EMAIL_VERIFICATION || Boolean(user.email_verified_at),
         },
         accessToken,
         refreshToken: rawRefreshToken,

@@ -1,3 +1,4 @@
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
@@ -7,6 +8,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  type TextInputInstance,
   View,
 } from 'react-native';
 import { useForm, Controller } from 'react-hook-form';
@@ -17,10 +19,10 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useAuth } from '../../hooks/useAuth';
 import { useGoogleAuth } from '../../hooks/useGoogleAuth';
 import { Button } from '../../components/common/Button';
-import EcoNexusLogo from '../../components/common/EcoNexusLogo';
+import { MintBackground, MintBrand } from '../../components/common/MintArtwork';
 import GoogleLogo from '../../components/common/GoogleLogo';
 import { Toast } from '../../components/ui';
-import { colors, radii, spacing, typography } from '../../theme';
+import { colors, radii, spacing } from '../../theme';
 import { loginSchema } from '../../schemas/auth.schema';
 import { canUseBiometrics } from '../../services/biometric';
 import { tokenStorage } from '../../services/tokenStorage';
@@ -35,6 +37,7 @@ interface Props {
 }
 
 export default function LoginScreen({ navigation }: Props) {
+  const insets = React.useContext(SafeAreaInsetsContext);
   const { signIn, logoutReason, dismissLogoutReason } = useAuth();
   const {
     promptGoogleSignIn,
@@ -47,7 +50,7 @@ export default function LoginScreen({ navigation }: Props) {
   const [biometricEnabled, setBiometricEnabled] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
-  const passwordRef = useRef<TextInput>(null);
+  const passwordRef = useRef<TextInputInstance>(null);
 
   const {
     control,
@@ -101,17 +104,23 @@ export default function LoginScreen({ navigation }: Props) {
       style={styles.flex}
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
+      <MintBackground />
       <ScrollView
-        contentContainerStyle={styles.container}
+        contentContainerStyle={[
+          styles.container,
+          {
+            paddingTop: (insets?.top ?? 0) + spacing.lg,
+            paddingBottom: (insets?.bottom ?? 0) + spacing.xl,
+          },
+        ]}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
         {/* Top Header Badge & Branding */}
         <View style={styles.header}>
-          <EcoNexusLogo size="lg" containerStyle={{ marginBottom: 4 }} />
-          <Text style={styles.brandSubtitle}>
-            Smart recycling & doorstep waste pickup for sustainable living
-          </Text>
+          <MintBrand />
+          <Text style={styles.brandTitle}>Welcome back</Text>
+          <Text style={styles.brandSubtitle}>Sign in to manage your pickups.</Text>
         </View>
 
         {/* Segmented Toggle Tabs */}
@@ -269,7 +278,7 @@ export default function LoginScreen({ navigation }: Props) {
                     autoCapitalize="none"
                     returnKeyType="done"
                     accessibilityLabel="Password"
-                    onSubmitEditing={handleSubmit(onSubmit)}
+                    onSubmitEditing={() => void handleSubmit(onSubmit)()}
                     style={styles.textInput}
                   />
                   <Pressable
@@ -326,41 +335,12 @@ export default function LoginScreen({ navigation }: Props) {
           {/* Primary Submit Button */}
           <Button
             title="Sign In to EcoNexus →"
-            onPress={handleSubmit(onSubmit)}
+            onPress={() => void handleSubmit(onSubmit)()}
             loading={isSubmitting}
             accessibilityLabel="Sign In"
+            foregroundColor="#FFFFFF"
             style={styles.submitButton}
           />
-        </View>
-
-        {/* Social Proof / Benefit Promo Card */}
-        <View style={styles.benefitCard}>
-          <View style={styles.benefitTopRow}>
-            <View style={styles.benefitIconCircle}>
-              <Ionicons name="ribbon-outline" size={20} color="#059669" />
-            </View>
-            <Text style={styles.benefitTitle}>14,280+ Active Households</Text>
-            <View style={styles.ptsBadge}>
-              <Text style={styles.ptsBadgeText}>+100 Pts</Text>
-            </View>
-          </View>
-          <Text style={styles.benefitDescription}>
-            Earn 100 EcoPoints right after your first sorted waste pickup is verified.
-          </Text>
-          <View style={styles.benefitBottomRow}>
-            <View style={styles.avatarStack}>
-              <View style={[styles.avatarCircle, { backgroundColor: '#A7F3D0', zIndex: 3 }]}>
-                <Text style={styles.avatarInitials}>NP</Text>
-              </View>
-              <View style={[styles.avatarCircle, { backgroundColor: '#BAE6FD', marginLeft: -8, zIndex: 2 }]}>
-                <Text style={styles.avatarInitials}>AS</Text>
-              </View>
-              <View style={[styles.avatarCircle, { backgroundColor: '#FED7AA', marginLeft: -8, zIndex: 1 }]}>
-                <Text style={styles.avatarInitials}>KM</Text>
-              </View>
-            </View>
-            <Text style={styles.recycledHighlight}>• 65 tons recycled this month</Text>
-          </View>
         </View>
 
         {/* Collector / Partner Link */}
@@ -414,8 +394,6 @@ const styles = StyleSheet.create({
   container: {
     flexGrow: 1,
     paddingHorizontal: spacing.lg,
-    paddingTop: spacing.xl,
-    paddingBottom: spacing.xl,
     gap: spacing.md,
   },
   // Header
@@ -423,31 +401,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: spacing.xs,
   },
-  badgeContainer: {
-    marginBottom: spacing.sm,
-  },
-  badgeCircle: {
-    width: 62,
-    height: 62,
-    borderRadius: 31,
-    backgroundColor: '#DCFCE7',
-    borderWidth: 1.5,
-    borderColor: '#BBF7D0',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 2,
-  },
-  badgeZeroWaste: {
-    fontSize: 8,
-    fontWeight: '800',
-    color: '#065F46',
-    letterSpacing: 0.5,
-    marginTop: 1,
-  },
   brandTitle: {
-    fontSize: 28,
-    fontWeight: '800',
-    color: '#065F46',
+    fontSize: 25,
+    fontFamily: 'Poppins_600SemiBold',
+    color: '#0F172A',
     letterSpacing: -0.5,
     marginBottom: 4,
   },
@@ -462,8 +419,10 @@ const styles = StyleSheet.create({
   // Segmented Tabs
   tabContainer: {
     flexDirection: 'row',
-    backgroundColor: '#EEF2F6',
-    borderRadius: 24,
+    backgroundColor: 'rgba(255,255,255,0.72)',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    borderRadius: 16,
     padding: 4,
     marginVertical: spacing.xs,
   },
@@ -672,88 +631,13 @@ const styles = StyleSheet.create({
 
   // Submit Button
   submitButton: {
-    backgroundColor: '#059669',
-    borderRadius: 25,
+    backgroundColor: '#006C49',
+    borderRadius: 16,
     minHeight: 52,
     marginTop: spacing.xs,
   },
 
-  // Benefit Card
-  benefitCard: {
-    backgroundColor: '#F0FDF4',
-    borderWidth: 1,
-    borderColor: '#BBF7D0',
-    borderRadius: 18,
-    padding: spacing.md,
-    marginTop: spacing.xs,
-  },
-  benefitTopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  benefitIconCircle: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: '#DCFCE7',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 8,
-  },
-  benefitTitle: {
-    flex: 1,
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#111827',
-  },
-  ptsBadge: {
-    backgroundColor: '#FEF3C7',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 10,
-  },
-  ptsBadgeText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#D97706',
-  },
-  benefitDescription: {
-    fontSize: 12,
-    color: '#4B5563',
-    lineHeight: 17,
-    marginTop: 6,
-  },
-  benefitBottomRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 10,
-  },
-  avatarStack: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  avatarCircle: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1.5,
-    borderColor: '#FFFFFF',
-  },
-  avatarInitials: {
-    fontSize: 9,
-    fontWeight: '700',
-    color: '#1E293B',
-  },
-  recycledHighlight: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#059669',
-    marginLeft: 8,
-  },
-
-  // Partner Section
+  // Partner access
   partnerSection: {
     alignItems: 'center',
     marginTop: spacing.xs,

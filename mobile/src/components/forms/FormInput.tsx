@@ -1,6 +1,6 @@
 import React, { forwardRef, useState } from 'react';
 import { View, TextInput, Text, TouchableOpacity, StyleSheet } from 'react-native';
-import type { TextInputProps, ViewStyle } from 'react-native';
+import type { TextInputInstance, TextInputProps, ViewStyle } from 'react-native';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 
@@ -11,7 +11,7 @@ interface FormInputProps extends TextInputProps {
   isPassword?: boolean;
 }
 
-export const FormInput = forwardRef<TextInput, FormInputProps>(
+export const FormInput = forwardRef<TextInputInstance, FormInputProps>(
   ({ label, error, containerStyle, isPassword = false, ...rest }, ref) => {
     const [isVisible, setIsVisible] = useState(false);
     const [isFocused, setIsFocused] = useState(false);

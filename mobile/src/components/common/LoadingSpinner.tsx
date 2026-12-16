@@ -1,3 +1,4 @@
+import { EcoNexusMark } from './EcoNexusLogo';
 import React, { useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, Animated, Easing } from 'react-native';
 import { colors } from '../../theme/colors';
@@ -35,7 +36,7 @@ export function LoadingSpinner({ message = 'Loading...' }: { message?: string })
 
   return (
     <View style={styles.container}>
-      <Animated.Text style={[styles.logo, { transform: [{ scale: pulseAnim }] }]}>🌱</Animated.Text>
+      <Animated.View style={{ transform: [{ scale: pulseAnim }] }}><EcoNexusMark size={46} /></Animated.View>
       <Animated.View style={[styles.ring, { transform: [{ rotate }] }]} />
       <Text style={styles.message}>{message}</Text>
     </View>
@@ -50,7 +51,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 20,
   },
-  logo: { fontSize: 56 },
   ring: {
     width: 60,
     height: 60,

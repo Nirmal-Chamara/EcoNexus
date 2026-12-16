@@ -12,6 +12,13 @@ export interface CollectorProfile {
   is_available: boolean;
   rating: number;
   completed_pickups: number;
+  service_area_radius_km?: number;
+  primary_zone?: string;
+  sub_zones?: string[];
+  accepted_waste_streams?: string[];
+  operating_days?: string[];
+  shift_start?: string;
+  shift_end?: string;
   created_at?: string;
   updated_at?: string;
   latitude: number | null;
@@ -24,7 +31,22 @@ export interface CollectorProfile {
 export interface UpdateCollectorProfileDto {
   vehicleType?: string;
   vehicleCapacity?: number;
+  serviceAreaRadiusKm?: number;
+  primaryZone?: string;
+  subZones?: string[];
+  acceptedWasteStreams?: string[];
+  operatingDays?: string[];
+  shiftStart?: string;
+  shiftEnd?: string;
   isAvailable?: boolean;
+}
+
+export interface CollectorStats {
+  completed_count: number;
+  total_weight_kg: number;
+  total_payout: number;
+  total_points: number;
+  active_count: number;
 }
 
 export interface UpdateLocationDto {
@@ -38,6 +60,10 @@ export interface PickupRequest {
   address_text: string;
   waste_type: string;
   estimated_weight: number | null;
+  actual_weight?: number | null;
+  payout_amount?: number | null;
+  points_awarded?: number | null;
+  verified_at?: string | null;
   images: string[] | null;
   status: PickupStatus;
   notes: string | null;
@@ -76,4 +102,32 @@ export interface CreatePickupDto {
   notes?: string;
   images?: string[];
   scheduledTime?: string;
+}
+
+export interface OptimizedRouteStop {
+  id: string;
+  latitude: number;
+  longitude: number;
+  addressText?: string;
+  wasteType?: string;
+  estimatedWeight?: number;
+  status?: string;
+  stopOrder: number;
+  legDistanceMeters: number;
+  cumulativeDistanceMeters: number;
+  etaMinutes: number;
+}
+
+export interface OptimizedRoutePlan {
+  start: { latitude: number; longitude: number };
+  destinationHub: { name: string; latitude: number; longitude: number };
+  orderedStops: OptimizedRouteStop[];
+  totalStops: number;
+  totalDistanceMeters: number;
+  totalDistanceKm: number;
+  hubLegMeters: number;
+  estimatedTotalMinutes: number;
+  naiveDistanceMeters: number;
+  distanceSavedMeters: number;
+  distanceSavedKm: number;
 }

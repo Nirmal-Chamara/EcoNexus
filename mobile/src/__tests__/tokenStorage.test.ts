@@ -3,10 +3,10 @@ import type * as StorageModule from '../services/tokenStorage';
 
 const disk = new Map<string, string>();
 const mockGet = jest.fn(async (key: string) => disk.get(key) ?? null);
-const mockSet = jest.fn(async (key: string, value: string) => {
+const mockSet = jest.fn(async (key: string, value: string, _options?: unknown) => {
   disk.set(key, value);
 });
-const mockDelete = jest.fn(async (key: string) => {
+const mockDelete = jest.fn(async (key: string, _options?: unknown) => {
   disk.delete(key);
 });
 jest.mock('expo-secure-store', () => ({

@@ -24,7 +24,7 @@ export function logoutReasonForError(error: unknown): ForceLogoutReason {
 // ─────────────────────────────────────────────
 export const apiClient = axios.create({
   baseURL: env.API_URL,
-  timeout: 15000,
+  timeout: 25000,
   headers: {
     'Content-Type': 'application/json',
     Accept: 'application/json',
@@ -160,7 +160,7 @@ apiClient.interceptors.response.use(
       const response = await axios.post<ApiEnvelope<RefreshTokenResponse>>(
         `${env.API_URL}/auth/refresh-token`,
         { refreshToken: storedRefreshToken },
-        { timeout: 15000, headers: { 'Content-Type': 'application/json' } }
+        { timeout: 25000, headers: { 'Content-Type': 'application/json' } }
       );
 
       const { accessToken: newAccessToken, refreshToken: newRefreshToken } = response.data.data;

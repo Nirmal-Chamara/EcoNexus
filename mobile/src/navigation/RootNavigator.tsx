@@ -42,7 +42,7 @@ export default function RootNavigator() {
   useEffect(() => { if (user?.emailVerified) setEmailToken(null); }, [user?.emailVerified]);
   useEffect(() => {
     let active = true;
-    const receive = (url: string | null) => {
+    const receive = (url: string | null | undefined) => {
       const token = passwordResetTokenFromUrl(url);
       if (active && token) setRecoveryToken(token);
       const verificationToken = emailVerificationTokenFromUrl(url);
