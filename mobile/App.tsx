@@ -1,3 +1,10 @@
+import { useFonts } from 'expo-font';
+import {
+  Poppins_500Medium,
+  Poppins_600SemiBold,
+  Poppins_700Bold,
+} from '@expo-google-fonts/poppins';
+import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold } from '@expo-google-fonts/inter';
 import React, { useEffect } from 'react';
 import { StyleSheet, View, Platform, DevSettings, Modal } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
@@ -17,8 +24,13 @@ function AppContent() {
   useEffect(() => {
     // Optional local development override: if EXPO_PUBLIC_DEV_TOKEN is configured
     const devToken = process.env.EXPO_PUBLIC_DEV_TOKEN;
-    if (devToken) {
-      tokenStorage.saveTokens(devToken, 'dev-refresh').catch(() => {});
+    if (__DEV__ && devToken) {
+      tokenStorage
+        .getAccessToken()
+        .then((existing) => {
+          if (!existing) return tokenStorage.saveTokens(devToken, 'dev-refresh');
+        })
+        .catch(() => {});
     }
   }, []);
 
@@ -26,6 +38,15 @@ function AppContent() {
 }
 
 export default function App() {
+  const [fontsLoaded, fontError] = useFonts({
+    Poppins_500Medium,
+    Poppins_600SemiBold,
+    Poppins_700Bold,
+    Inter_400Regular,
+    Inter_500Medium,
+    Inter_600SemiBold,
+  });
+
   const [showTokens, setShowTokens] = React.useState(false);
   const [showComponents, setShowComponents] = React.useState(false);
 
@@ -35,6 +56,8 @@ export default function App() {
       DevSettings.addMenuItem('EcoNexus component gallery', () => setShowComponents(true));
     }
   }, []);
+
+  if (!fontsLoaded && !fontError) return null;
 
   return (
     <SafeAreaProvider style={styles.safeArea}>

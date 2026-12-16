@@ -14,6 +14,25 @@ export interface UpdateCollectorProfileDto {
 }
 
 export class CollectorModel {
+  static async nearby(latitude: number, longitude: number) {
+    const result = await db.query(
+      `WITH origin AS (
+         SELECT ST_SetSRID(ST_MakePoint($1, $2), 4326)::geography AS point
+       )
+       SELECT split_part(trim(u.name), ' ', 1) AS name, c.vehicle_type,
+              c.vehicle_capacity::float8 AS capacity, c.completed_pickups,
+              GREATEST(1, CEIL(ST_Distance(c.current_location::geography, origin.point) / 1000))::int AS within_km
+       FROM collector_profiles c JOIN users u ON u.id = c.user_id
+       CROSS JOIN origin
+       WHERE u.role = 'COLLECTOR' AND u.status = 'ACTIVE' AND c.is_available
+         AND ST_DWithin(c.current_location::geography, origin.point, 50000)
+       ORDER BY within_km, c.completed_pickups DESC, c.user_id
+       LIMIT 50`,
+      [longitude, latitude]
+    );
+    return result.rows;
+  }
+
   static async updateLocation(userId: string, lat: number, lng: number) {
     // PostGIS ST_MakePoint uses (Longitude, Latitude)
     const query = `

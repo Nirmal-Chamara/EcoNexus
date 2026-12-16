@@ -3,6 +3,10 @@ import { emitCollectorLocation } from '../sockets/pickup.socket';
 import { optimizeMultiStopRoute, RouteStop } from '../algorithms/routing/routeOptimizer';
 
 export class CollectorService {
+  static nearby(latitude: number, longitude: number) {
+    return CollectorModel.nearby(latitude, longitude);
+  }
+
   /**
    * Update collector's GPS coordinates
    */

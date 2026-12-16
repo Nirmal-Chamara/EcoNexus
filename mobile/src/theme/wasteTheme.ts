@@ -1,29 +1,25 @@
 import type { ViewStyle } from 'react-native';
 import { Platform } from 'react-native';
-import { colors as base } from './colors';
 import { fontFamily } from './typography';
 
-// The waste module uses the shared app theme (colors.ts and typography.ts).
-// Names here are kept short for the waste components.
 export const colors = {
-  primary: base.primary,
-  primaryDark: base.primaryDark,
-  lime: base.lime,
-  ink: base.textPrimary,
-  textMuted: base.textSecondary,
-  background: base.background,
-  surface: base.surface,
-  lavender: base.lavender,
-  lavenderSoft: base.surfaceAlt,
-  mint: base.primaryMuted,
-  mintBorder: '#BFE8D3',
-  amberBg: base.warningSurface,
-  amberSoft: '#FDF4D6',
-  amberText: base.warningText,
-  danger: base.error,
-  dangerSoft: base.errorSurface,
-  border: base.border,
-  white: base.white,
+  primary: '#006C49',
+  lime: '#ACF847',
+  ink: '#131B2E',
+  textMuted: '#5B6478',
+  background: '#FAF8FF',
+  surface: '#FFFFFF',
+  lavender: '#E2E7FF',
+  lavenderSoft: '#EEF1FF',
+  mint: '#D5F7E6',
+  mintBorder: '#9FE3C3',
+  amberBg: '#FDE8AF',
+  amberSoft: '#FFF3D1',
+  amberText: '#6B4A00',
+  danger: '#BA1A1A',
+  dangerSoft: '#FFDAD6',
+  border: '#E3E5F0',
+  white: '#FFFFFF',
   overlay: 'rgba(19, 27, 46, 0.65)',
 };
 
