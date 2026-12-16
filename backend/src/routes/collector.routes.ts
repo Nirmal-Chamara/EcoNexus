@@ -9,6 +9,7 @@ import { validateRequest } from '../middleware/validation.middleware';
 import {
   updateCollectorLocationSchema,
   updateCollectorProfileSchema,
+  optimizedRouteQuerySchema,
 } from '../validators/collector.validator';
 
 const router = Router();
@@ -49,6 +50,14 @@ router.get(
   '/stats',
   authorize('COLLECTOR', 'ADMIN'),
   CollectorController.getStats
+);
+
+// 6. Compute multi-stop TSP optimized route across active pickups
+router.get(
+  '/route',
+  authorize('COLLECTOR', 'ADMIN'),
+  validateRequest(optimizedRouteQuerySchema),
+  CollectorController.getOptimizedRoute
 );
 
 export default router;

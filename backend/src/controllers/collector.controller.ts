@@ -109,4 +109,30 @@ export class CollectorController {
       next(error);
     }
   }
+
+  /**
+   * GET /api/collector/route
+   * Compute multi-stop TSP sequence across active assigned pickups
+   */
+  static async getOptimizedRoute(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      if (!req.user) {
+        throw new AppError(401, 'Unauthorized', 'UNAUTHORIZED');
+      }
+
+      const rawLat = req.query.lat !== undefined ? Number(req.query.lat) : undefined;
+      const rawLng = req.query.lng !== undefined ? Number(req.query.lng) : undefined;
+      const lat = rawLat !== undefined && Number.isFinite(rawLat) ? rawLat : undefined;
+      const lng = rawLng !== undefined && Number.isFinite(rawLng) ? rawLng : undefined;
+
+      const routePlan = await CollectorService.getOptimizedRoute(req.user.id, lat, lng);
+
+      res.status(200).json({
+        message: 'Optimized route generated successfully',
+        data: routePlan,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
 }
