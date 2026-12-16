@@ -58,6 +58,36 @@ describe('updateCollectorProfileSchema', () => {
     };
     expect(passes(updateCollectorProfileSchema, hugeRadius)).toBe(false);
   });
+
+  it('accepts full dispatch configuration fields', () => {
+    const validDispatch = {
+      body: {
+        isAvailable: true,
+        serviceAreaRadiusKm: 12,
+        primaryZone: 'Ratnapura Central & East',
+        subZones: ['Kuruwita North', 'Kahawatta Road Corridor'],
+        acceptedWasteStreams: ['plastic', 'paper', 'ewaste'],
+        operatingDays: ['MON', 'TUE', 'WED', 'THU', 'FRI'],
+        shiftStart: '08:00 AM',
+        shiftEnd: '05:30 PM',
+      },
+    };
+    expect(passes(updateCollectorProfileSchema, validDispatch)).toBe(true);
+  });
+
+  it('rejects invalid operatingDays or oversized subZones array', () => {
+    expect(
+      passes(updateCollectorProfileSchema, {
+        body: { operatingDays: ['FUNDAY'] },
+      })
+    ).toBe(false);
+
+    expect(
+      passes(updateCollectorProfileSchema, {
+        body: { subZones: Array.from({ length: 21 }, (_, i) => `Zone-${i}`) },
+      })
+    ).toBe(false);
+  });
 });
 
 describe('updateCollectorLocationSchema', () => {

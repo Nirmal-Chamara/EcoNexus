@@ -1,6 +1,6 @@
 import { CollectorModel, UpdateCollectorProfileDto } from '../models/collector.model';
-import { AppError } from '../utils/AppError';
 import { emitCollectorLocation } from '../sockets/pickup.socket';
+import { optimizeMultiStopRoute, RouteStop } from '../algorithms/routing/routeOptimizer';
 
 export class CollectorService {
   static nearby(latitude: number, longitude: number) {
@@ -44,6 +44,13 @@ export class CollectorService {
         is_available: false,
         rating: 0,
         completed_pickups: 0,
+        service_area_radius_km: 8.5,
+        primary_zone: 'Ratnapura Central & East',
+        sub_zones: ['Kuruwita North', 'Kahawatta Road Corridor'],
+        accepted_waste_streams: ['plastic', 'paper', 'metal', 'ewaste'],
+        operating_days: ['MON', 'TUE', 'WED', 'THU', 'FRI'],
+        shift_start: '08:00 AM',
+        shift_end: '05:30 PM',
       };
     }
     return profile;
@@ -61,5 +68,48 @@ export class CollectorService {
    */
   static async getStats(collectorId: string) {
     return await CollectorModel.getStats(collectorId);
+  }
+
+  /**
+   * Build multi-stop TSP route order across active assigned pickups ending at hub
+   */
+  static async getOptimizedRoute(collectorId: string, startLat?: number, startLng?: number) {
+    const [profile, pickups] = await Promise.all([
+      CollectorModel.getProfile(collectorId),
+      CollectorModel.getAssignedPickups(collectorId),
+    ]);
+
+    const hasExplicitStart =
+      typeof startLat === 'number' &&
+      Number.isFinite(startLat) &&
+      typeof startLng === 'number' &&
+      Number.isFinite(startLng);
+
+    const start = hasExplicitStart
+      ? { latitude: startLat, longitude: startLng }
+      : profile && Number.isFinite(Number(profile.latitude)) && Number.isFinite(Number(profile.longitude)) && profile.latitude !== null && profile.longitude !== null
+        ? { latitude: Number(profile.latitude), longitude: Number(profile.longitude) }
+        : { latitude: 6.9271, longitude: 79.8612 };
+
+    const stops: RouteStop[] = (pickups || [])
+      .filter(
+        (p: any) =>
+          (p.status === 'ACCEPTED' || p.status === 'IN_TRANSIT') &&
+          p.latitude !== null &&
+          p.longitude !== null &&
+          Number.isFinite(Number(p.latitude)) &&
+          Number.isFinite(Number(p.longitude))
+      )
+      .map((p: any) => ({
+        id: p.id,
+        latitude: Number(p.latitude),
+        longitude: Number(p.longitude),
+        addressText: p.address_text,
+        wasteType: p.waste_type,
+        estimatedWeight: p.estimated_weight !== null ? Number(p.estimated_weight) : undefined,
+        status: p.status,
+      }));
+
+    return optimizeMultiStopRoute(start, stops);
   }
 }

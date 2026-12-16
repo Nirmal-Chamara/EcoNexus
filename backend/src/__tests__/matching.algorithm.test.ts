@@ -19,6 +19,12 @@ import {
   calculateMatchScore,
   rankCollectors,
 } from '../algorithms/matching/scoring';
+import { MatchingService } from '../algorithms/matching/matching.service';
+import { db } from '../config/db';
+
+jest.mock('../config/db', () => ({
+  db: { query: jest.fn() },
+}));
 
 describe('Matching Algorithm Suite', () => {
   describe('Proximity Algorithm (proximity.ts)', () => {
@@ -242,6 +248,44 @@ describe('Matching Algorithm Suite', () => {
       expect(ranked[0].collector.userId).toBe('col-close');
       expect(ranked[1].collector.userId).toBe('col-far');
       expect(ranked[0].totalScore).toBeGreaterThan(ranked[1].totalScore);
+    });
+  });
+
+  describe('Spatial Matching Service (matching.service.ts)', () => {
+    it('maps persisted accepted_waste_streams JSONB column onto candidate acceptedStreams', async () => {
+      (db.query as jest.Mock).mockResolvedValueOnce({
+        rows: [
+          {
+            user_id: 'col-streams',
+            name: 'Stream Hauler',
+            vehicle_type: 'VAN',
+            vehicle_capacity: '500',
+            is_available: true,
+            account_status: 'ACTIVE',
+            latitude: 6.9271,
+            longitude: 79.8612,
+            rating: '4.9',
+            completed_pickups: 20,
+            active_stops_count: 1,
+            current_route_load_kg: '40.00',
+            accepted_waste_streams: ['plastic', 'ewaste'],
+          },
+        ],
+      });
+
+      const candidates = await MatchingService.getAvailableCandidatesInRadius(79.8612, 6.9271, 10000);
+
+      expect(candidates).toHaveLength(1);
+      expect(candidates[0].acceptedStreams).toEqual(['plastic', 'ewaste']);
+      expect(
+        isCollectorEligible(candidates[0], {
+          id: 'p-1',
+          wasteType: 'ORGANIC',
+          estimatedWeight: 10,
+          latitude: 6.9271,
+          longitude: 79.8612,
+        }).eligible
+      ).toBe(false);
     });
   });
 });

@@ -123,7 +123,7 @@ export function useGoogleAuth(options?: { onIdentity?: (idToken: string, nonce: 
           }
 
           if (result.type === 'error') {
-            throw new Error(result.error?.message || 'Google authentication failed.');
+            throw new Error((result.error as any)?.message || 'Google authentication failed.');
           }
         } else {
           throw new Error(

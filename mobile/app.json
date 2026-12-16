@@ -44,6 +44,7 @@
           "color": "#22C55E"
         }
       ],
+      "expo-web-browser",
       "expo-font"
     ],
     "extra": {
