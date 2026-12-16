@@ -3,6 +3,15 @@ import { CollectorService } from '../services/collector.service';
 import { AppError } from '../utils/AppError';
 
 export class CollectorController {
+  static async nearby(req: Request, res: Response, next: NextFunction) {
+    try {
+      const data = await CollectorService.nearby(req.body.latitude, req.body.longitude);
+      res.json({ success: true, data });
+    } catch (err) {
+      next(err);
+    }
+  }
+
   /**
    * PUT /api/collector/location
    * Collector updates live GPS coordinates

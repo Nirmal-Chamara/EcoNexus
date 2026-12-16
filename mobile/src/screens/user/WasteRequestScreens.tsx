@@ -43,25 +43,77 @@ export function RequestCollectionScreen({
   const [busy, setBusy] = useState(false);
 
   const [showMap, setShowMap] = useState(false);
+  const [touchingMap, setTouchingMap] = useState(false);
   const [mapKey, setMapKey] = useState(0);
+
+  const [locationHint, setLocationHint] = useState('');
+
+  function placePin(coords: { latitude: number; longitude: number }) {
+    setPin({ pickupLat: coords.latitude, pickupLng: coords.longitude });
+    setMapKey((k) => k + 1);
+    setLocationHint('');
+  }
+
+  async function locateCurrent() {
+    if (!(await Location.hasServicesEnabledAsync())) {
+      setLocationHint('Turn on device location or tap the map to choose a pickup point.');
+      return;
+    }
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const fix = await Promise.race([
+        Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }),
+        new Promise<null>((resolve) => {
+          timeout = setTimeout(() => resolve(null), 12000);
+        }),
+      ]);
+      if (fix) {
+        placePin(fix.coords);
+        return;
+      }
+    } catch {
+      // Android can report an unavailable fix even with location services enabled.
+    } finally {
+      clearTimeout(timeout);
+    }
+
+    const recent = await Location.getLastKnownPositionAsync({
+      maxAge: 120000,
+      requiredAccuracy: 100,
+    }).catch(() => null);
+    if (recent) {
+      Alert.alert(
+        'Use recent location?',
+        'GPS is unavailable. This location is under two minutes old. Check the pin before submitting.',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Use recent location', onPress: () => placePin(recent.coords) },
+        ]
+      );
+      return;
+    }
+    setLocationHint('No GPS fix yet. Retry, search for an address or tap the map.');
+  }
 
   async function locate(byAddress: boolean) {
     setBusy(true);
     setShowMap(true);
+    setLocationHint('');
     try {
       if (!(await Location.requestForegroundPermissionsAsync()).granted) {
         Alert.alert('Location access off', 'Tap the map to set the pickup point manually.');
         return;
       }
-      const coords = byAddress
-        ? (await Location.geocodeAsync(address.trim()))[0]
-        : (await Location.getCurrentPositionAsync()).coords;
+      if (!byAddress) {
+        await locateCurrent();
+        return;
+      }
+      const coords = (await Location.geocodeAsync(address.trim()))[0];
       if (!coords) {
         Alert.alert('Address not found', 'Tap the map to set the pickup point.');
         return;
       }
-      setPin({ pickupLat: coords.latitude, pickupLng: coords.longitude });
-      setMapKey((k) => k + 1);
+      placePin(coords);
     } catch (e) {
       Alert.alert('Could not attach location', errorMessage(e));
     } finally {
@@ -88,7 +140,11 @@ export function RequestCollectionScreen({
   }
 
   return (
-    <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
+    <ScrollView
+      scrollEnabled={!touchingMap}
+      contentContainerStyle={styles.page}
+      keyboardShouldPersistTaps="handled"
+    >
       <AppText variant="title">Schedule pickup</AppText>
       <AppText>
         {listingIds.length} {listingIds.length === 1 ? 'listing' : 'listings'} selected
@@ -123,30 +179,50 @@ export function RequestCollectionScreen({
           <Button variant="linkText" label="Pick on map" onPress={() => setShowMap(true)} />
         )}
       </View>
+      {!!locationHint && <AppText variant="muted">{locationHint}</AppText>}
       {showMap && (
         <>
           <AppText>
             {pin
-              ? 'Check the pin before requesting. Tap the map to move it.'
+              ? 'Drag the map to explore. Tap anywhere or hold and drag the pin to move it.'
               : 'Zoom in and tap your pickup point.'}
           </AppText>
-          <SafeMapView
-            key={mapKey}
-            style={styles.map}
-            initialRegion={{
-              latitude: pin?.pickupLat ?? 7.87,
-              longitude: pin?.pickupLng ?? 80.77,
-              latitudeDelta: pin ? 0.012 : 6,
-              longitudeDelta: pin ? 0.012 : 6,
+          <View
+            onTouchStart={() => setTouchingMap(true)}
+            onTouchEnd={(event) => {
+              if (event.nativeEvent.touches.length === 0) setTouchingMap(false);
             }}
-            onPress={({ nativeEvent: { coordinate } }) =>
-              setPin({ pickupLat: coordinate.latitude, pickupLng: coordinate.longitude })
-            }
+            onTouchCancel={() => setTouchingMap(false)}
           >
-            {pin && (
-              <SafeMarker coordinate={{ latitude: pin.pickupLat, longitude: pin.pickupLng }} />
-            )}
-          </SafeMapView>
+            <SafeMapView
+              scrollEnabled
+              zoomEnabled
+              key={mapKey}
+              style={styles.map}
+              initialRegion={{
+                latitude: pin?.pickupLat ?? 7.87,
+                longitude: pin?.pickupLng ?? 80.77,
+                latitudeDelta: pin ? 0.012 : 6,
+                longitudeDelta: pin ? 0.012 : 6,
+              }}
+              onPress={({ nativeEvent: { coordinate } }) => {
+                setLocationHint('');
+                setPin({ pickupLat: coordinate.latitude, pickupLng: coordinate.longitude });
+              }}
+            >
+              {pin && (
+                <SafeMarker
+                  draggable
+                  onDragEnd={({ nativeEvent: { coordinate } }) => {
+                    setLocationHint('');
+                    setPin({ pickupLat: coordinate.latitude, pickupLng: coordinate.longitude });
+                    setTouchingMap(false);
+                  }}
+                  coordinate={{ latitude: pin.pickupLat, longitude: pin.pickupLng }}
+                />
+              )}
+            </SafeMapView>
+          </View>
         </>
       )}
       <AppText variant="label">Pickup date (YYYY-MM-DD)</AppText>
@@ -238,13 +314,13 @@ export function RequestDetailsScreen({
           <Card tone="mint">
             <AppText variant="title">{pickup.status.replace(/_/g, ' ').toUpperCase()}</AppText>
             <AppText>
-              {pickup.pickup_date.slice(0, 10)} · {pickup.time_slot}
+              {pickup.pickup_date.slice(0, 10)} Ãƒâ€šÃ‚Â· {pickup.time_slot}
             </AppText>
             <AppText>{pickup.pickup_address}</AppText>
           </Card>
           {pickup.items.map((item) => (
             <AppText key={item.id}>
-              {item.title} · {item.quantity} {item.unit}
+              {item.title} Ãƒâ€šÃ‚Â· {item.quantity} {item.unit}
             </AppText>
           ))}
           <AppText variant="section">Pickup timeline</AppText>

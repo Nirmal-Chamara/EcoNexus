@@ -3,6 +3,10 @@ import { AppError } from '../utils/AppError';
 import { emitCollectorLocation } from '../sockets/pickup.socket';
 
 export class CollectorService {
+  static nearby(latitude: number, longitude: number) {
+    return CollectorModel.nearby(latitude, longitude);
+  }
+
   /**
    * Update collector's GPS coordinates
    */
