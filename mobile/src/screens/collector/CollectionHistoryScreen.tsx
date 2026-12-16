@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -6,15 +6,11 @@ import {
   ScrollView,
   TouchableOpacity,
   TextInput,
-  ActivityIndicator,
   Alert,
   Platform,
-  Dimensions,
+  Share,
 } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { collectorService } from '../../services/collector.service';
-
-const { width } = Dimensions.get('window');
 
 type TimeframeType = 'WEEK' | 'MONTH' | 'ALL';
 type FilterType = 'ALL' | 'COMPLETED' | 'SETTLED' | 'ADJUSTED';
@@ -37,7 +33,6 @@ export default function CollectionHistoryScreen() {
   const [timeframe, setTimeframe] = useState<TimeframeType>('MONTH');
   const [activeFilter, setActiveFilter] = useState<FilterType>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
-  const [loading, setLoading] = useState(false);
 
   const slips: CollectionSlip[] = [
     {
@@ -108,13 +103,60 @@ export default function CollectionHistoryScreen() {
     return true;
   });
 
-  const handleExportStatement = () => {
-    const msg =
-      'Tax & Earnings Statement Generated!\n• Period: YTD 2026\n• Total Revenue: $348.80\n• Certified Weights: 642.5 kg\n• Format: PDF & CSV downloaded with digital tare timestamps.';
-    if (Platform.OS === 'web') {
-      window.alert(msg);
-    } else {
-      Alert.alert('Statement Exported 📄', msg);
+  const handleExportStatement = async () => {
+    const csvEscape = (val: string | number) => {
+      const s = String(val).replace(/"/g, '""');
+      return `"${s}"`;
+    };
+    const totalWeight = filteredSlips.reduce((acc, s) => acc + s.weight, 0);
+    const totalPayout = filteredSlips.reduce((acc, s) => acc + s.payout, 0);
+    const headers = ['Batch Code', 'Status', 'Timestamp', 'Generator', 'Facility / Origin', 'Materials', 'Weight (kg)', 'Payout ($)'];
+    const rows = filteredSlips.map((s) =>
+      [
+        csvEscape(s.batchCode),
+        csvEscape(s.status),
+        csvEscape(s.timestamp),
+        csvEscape(s.generatorName),
+        csvEscape(s.generatorSub),
+        csvEscape(s.materials),
+        s.weight.toFixed(2),
+        s.payout.toFixed(2),
+      ].join(',')
+    );
+    const csvContent = [
+      `EcoNexus Certified Hauler Earnings Statement (${timeframe})`,
+      headers.join(','),
+      ...rows,
+      '',
+      `TOTAL RUNS,${filteredSlips.length},TOTAL WEIGHT (kg),${totalWeight.toFixed(2)},TOTAL PAYOUT ($),${totalPayout.toFixed(2)}`,
+    ].join('\n');
+
+    if (Platform.OS === 'web' && typeof document !== 'undefined') {
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `EcoNexus_Earnings_${timeframe}_${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      window.alert(
+        `CSV Statement downloaded!\n• Slips Included: ${filteredSlips.length}\n• Certified Weight: ${totalWeight.toFixed(1)} kg\n• Total Payout: $${totalPayout.toFixed(2)}`
+      );
+      return;
+    }
+
+    try {
+      await Share.share({
+        title: `EcoNexus Earnings Statement (${timeframe})`,
+        message: csvContent,
+      });
+    } catch {
+      Alert.alert(
+        'Statement Ready 📄',
+        `Slips: ${filteredSlips.length} | Weight: ${totalWeight.toFixed(1)} kg | Payout: $${totalPayout.toFixed(2)}`
+      );
     }
   };
 
