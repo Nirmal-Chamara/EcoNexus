@@ -53,5 +53,12 @@ export const acceptPickupRequestSchema = z.object({
   }),
 });
 
+export const optimizedRouteQuerySchema = z.object({
+  query: z.object({
+    lat: z.coerce.number().min(-90).max(90).optional(),
+    lng: z.coerce.number().min(-180).max(180).optional(),
+  }),
+});
+
 export type UpdateCollectorProfileInput = z.infer<typeof updateCollectorProfileSchema>['body'];
 export type UpdateCollectorLocationInput = z.infer<typeof updateCollectorLocationSchema>['body'];
