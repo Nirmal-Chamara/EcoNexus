@@ -78,7 +78,7 @@ const LISTING_SELECT = `
           (SELECT it.request_id
             FROM pickup_request_items it
             JOIN pickup_requests pr ON pr.id = it.request_id
-            WHERE it.listing_id = l.id AND pr.status <> 'cancelled'
+            WHERE it.listing_id = l.id AND LOWER(pr.status::text) <> 'cancelled'
             ORDER BY pr.created_at DESC LIMIT 1) AS request_id,
           COALESCE(
            json_agg(json_build_object('url', i.image_url, 'label', i.label) ORDER BY i.id)
@@ -133,8 +133,10 @@ export async function createListing(userId: string, d: ListingInput) {
     );
     const id: string = r.rows[0].id;
     await insertPhotos(client, id, d.photos);
+    const listing = await readListing(client, id, userId);
+    if (!listing) throw new Error("Saved listing could not be read");
     await client.query("COMMIT");
-    return getListingById(id, userId);
+    return listing;
   } catch (err) {
     await client.query("ROLLBACK");
     throw err;
@@ -155,7 +157,11 @@ export async function getMyListings(userId: string, scope: ListingScope) {
 }
 
 export async function getListingById(id: string, userId: string) {
-  const result = await pool.query(
+  return readListing(pool, id, userId);
+}
+
+async function readListing(db: Pick<PoolClient, "query">, id: string, userId: string) {
+  const result = await db.query(
     `${LISTING_SELECT}
      WHERE l.id = $1 AND l.user_id = $2
      GROUP BY l.id, c.id`,
@@ -212,8 +218,10 @@ export async function updateListing(id: string, userId: string, d: ListingInput)
       await client.query("DELETE FROM waste_images WHERE listing_id = $1", [id]);
       await insertPhotos(client, id, d.photos);
     }
+    const listing = await readListing(client, id, userId);
+    if (!listing) throw new Error("Saved listing could not be read");
     await client.query("COMMIT");
-    return getListingById(id, userId);
+    return listing;
   } catch (err) {
     await client.query("ROLLBACK");
     throw err;
@@ -231,22 +239,35 @@ export async function deleteListing(id: string, userId: string) {
 }
 
 // ---------- Collection requests ----------
+// The shared pickup table stores a timestamp and uppercase status enum.
+const PICKUP_FIELDS = `
+  r.id, LOWER(r.status::text) AS status, r.address_text AS pickup_address,
+  to_char(r.scheduled_time AT TIME ZONE 'Asia/Colombo', 'YYYY-MM-DD') AS pickup_date,
+  CASE WHEN r.scheduled_time IS NULL THEN NULL
+       WHEN EXTRACT(HOUR FROM r.scheduled_time AT TIME ZONE 'Asia/Colombo') < 12 THEN 'morning'
+       WHEN EXTRACT(HOUR FROM r.scheduled_time AT TIME ZONE 'Asia/Colombo') < 17 THEN 'afternoon'
+       ELSE 'evening' END AS time_slot, r.created_at`;
+
 export async function getRequestById(id: string, userId: string) {
-  const head = await pool.query(
-    `SELECT r.id, r.status, r.pickup_address, r.notes, r.pickup_date, r.time_slot,
-            r.dispatch_mode, r.collector_id, r.preferred_collector_id,
-            r.created_at, r.updated_at,
-            ST_Y(r.pickup_location::geometry) AS pickup_lat,
-            ST_X(r.pickup_location::geometry) AS pickup_lng
+  return readRequest(pool, id, userId);
+}
+
+async function readRequest(db: Pick<PoolClient, "query">, id: string, userId: string) {
+  const head = await db.query(
+    `SELECT ${PICKUP_FIELDS}, r.notes, r.updated_at,
+            (SELECT collector_id FROM pickup_allocations
+             WHERE pickup_request_id = r.id ORDER BY assigned_at DESC LIMIT 1) AS collector_id,
+            ST_Y(r.pickup_location) AS pickup_lat,
+            ST_X(r.pickup_location) AS pickup_lng
      FROM pickup_requests r
-     WHERE r.id = $1 AND r.requester_id = $2`,
+     WHERE r.id = $1 AND r.user_id = $2`,
     [id, userId]
   );
   const request = head.rows[0];
   if (!request) return null;
 
   const [items, events] = await Promise.all([
-    pool.query(
+    db.query(
       `SELECT l.id, l.listing_code, l.title, l.quantity, l.unit, l.is_cleaned, l.is_sorted,
               c.name AS category_name,
               (SELECT image_url FROM waste_images i
@@ -258,7 +279,7 @@ export async function getRequestById(id: string, userId: string) {
        ORDER BY l.created_at`,
       [id]
     ),
-    pool.query(
+    db.query(
       `SELECT status, note, created_at
        FROM pickup_request_events
        WHERE request_id = $1 ORDER BY created_at, id`,
@@ -283,13 +304,13 @@ export async function getRequestById(id: string, userId: string) {
 
 export async function getMyRequests(userId: string) {
   const result = await pool.query(
-    `SELECT r.id, r.status, r.pickup_address, r.pickup_date, r.time_slot, r.created_at,
+    `SELECT ${PICKUP_FIELDS},
             COUNT(it.listing_id)::int AS item_count,
             COALESCE(SUM(l.quantity), 0) AS total_weight
      FROM pickup_requests r
-     LEFT JOIN pickup_request_items it ON it.request_id = r.id
+     JOIN pickup_request_items it ON it.request_id = r.id
      LEFT JOIN waste_listings l ON l.id = it.listing_id
-     WHERE r.requester_id = $1
+     WHERE r.user_id = $1
      GROUP BY r.id
      ORDER BY r.created_at DESC`,
     [userId]
@@ -299,6 +320,12 @@ export async function getMyRequests(userId: string) {
 
 // One request can cover several of the user's active listings.
 export async function createRequest(userId: string, d: RequestInput) {
+  if (d.pickupLat == null || d.pickupLng == null) {
+    throw new AppError(400, "Confirm the pickup location before submitting.", "LOCATION_REQUIRED");
+  }
+  if (d.dispatchMode === "specific") {
+    throw new AppError(400, "Direct collector selection is unavailable.", "UNSUPPORTED_DISPATCH");
+  }
   const ids = [...new Set(d.listingIds)];
   const client = await pool.connect();
   try {
@@ -319,22 +346,20 @@ export async function createRequest(userId: string, d: RequestInput) {
       );
     }
 
-    const mode = d.dispatchMode ?? "smart";
+    const slotTime = { morning: "09:00", afternoon: "14:00", evening: "18:00" }[d.timeSlot];
     const r = await client.query(
       `INSERT INTO pickup_requests
-         (requester_id, pickup_address, pickup_location, pickup_date, time_slot,
-          dispatch_mode, preferred_collector_id, notes)
-       VALUES ($1, $2,
-         CASE WHEN $3::float8 IS NULL OR $4::float8 IS NULL THEN NULL
-              ELSE ST_SetSRID(ST_MakePoint($4::float8, $3::float8), 4326)::geography END,
-         $5, $6, $7, $8, $9)
+         (user_id, address_text, pickup_location, scheduled_time, notes,
+          waste_type, estimated_weight, images)
+       SELECT $1, $2, ST_SetSRID(ST_MakePoint($4::float8, $3::float8), 4326),
+              ($5::date + $6::time) AT TIME ZONE 'Asia/Colombo', $7,
+              CASE WHEN COUNT(DISTINCT c.id) = 1 THEN UPPER(MIN(c.name)) ELSE 'MIXED' END,
+              SUM(l.quantity) FILTER (WHERE l.unit = 'kg'),
+              ARRAY(SELECT image_url FROM waste_images WHERE listing_id = ANY($8::uuid[]) ORDER BY id)
+       FROM waste_listings l JOIN waste_categories c ON c.id = l.category_id
+       WHERE l.id = ANY($8::uuid[])
        RETURNING id`,
-      [
-        userId, d.pickupAddress, d.pickupLat ?? null, d.pickupLng ?? null,
-        d.pickupDate, d.timeSlot, mode,
-        mode === "specific" ? d.preferredCollectorId ?? null : null,
-        d.notes ?? null,
-      ]
+      [userId, d.pickupAddress, d.pickupLat, d.pickupLng, d.pickupDate, slotTime, d.notes ?? null, ids]
     );
     const requestId: string = r.rows[0].id;
 
@@ -349,8 +374,10 @@ export async function createRequest(userId: string, d: RequestInput) {
       [requestId]
     );
 
+    const request = await readRequest(client, requestId, userId);
+    if (!request) throw new Error("Saved pickup could not be read");
     await client.query("COMMIT");
-    return getRequestById(requestId, userId);
+    return request;
   } catch (err) {
     await client.query("ROLLBACK");
     throw err;
@@ -365,8 +392,9 @@ export async function cancelRequest(id: string, userId: string) {
   try {
     await client.query("BEGIN");
     const r = await client.query(
-      `UPDATE pickup_requests SET status = 'cancelled', updated_at = NOW()
-       WHERE id = $1 AND requester_id = $2 AND status IN ('pending','accepted')
+      `UPDATE pickup_requests SET status = 'CANCELLED', updated_at = NOW()
+       WHERE id = $1 AND user_id = $2 AND status IN ('PENDING','ACCEPTED')
+         AND EXISTS (SELECT 1 FROM pickup_request_items WHERE request_id = $1)
        RETURNING id`,
       [id, userId]
     );
@@ -385,8 +413,10 @@ export async function cancelRequest(id: string, userId: string) {
        VALUES ($1, 'cancelled', 'Cancelled by user')`,
       [id]
     );
+    const request = await readRequest(client, id, userId);
+    if (!request) throw new Error("Saved pickup could not be read");
     await client.query("COMMIT");
-    return getRequestById(id, userId);
+    return request;
   } catch (err) {
     await client.query("ROLLBACK");
     throw err;

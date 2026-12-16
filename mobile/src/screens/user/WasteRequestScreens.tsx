@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 import { Alert, ScrollView, Share, StyleSheet, TextInput, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { SafeMapView, SafeMarker } from '../../components/common/SafeMapView';
 import QRCode from 'react-native-qrcode-svg';
 import * as Location from 'expo-location';
 import type { WasteStackParamList } from '../../navigation/WasteNavigator';
@@ -41,15 +42,26 @@ export function RequestCollectionScreen({
   const [pin, setPin] = useState<{ pickupLat: number; pickupLng: number }>();
   const [busy, setBusy] = useState(false);
 
-  async function locate() {
+  const [showMap, setShowMap] = useState(false);
+  const [mapKey, setMapKey] = useState(0);
+
+  async function locate(byAddress: boolean) {
     setBusy(true);
+    setShowMap(true);
     try {
       if (!(await Location.requestForegroundPermissionsAsync()).granted) {
-        Alert.alert('Location unavailable', 'You can still enter the address manually.');
+        Alert.alert('Location access off', 'Tap the map to set the pickup point manually.');
         return;
       }
-      const { coords } = await Location.getCurrentPositionAsync();
+      const coords = byAddress
+        ? (await Location.geocodeAsync(address.trim()))[0]
+        : (await Location.getCurrentPositionAsync()).coords;
+      if (!coords) {
+        Alert.alert('Address not found', 'Tap the map to set the pickup point.');
+        return;
+      }
       setPin({ pickupLat: coords.latitude, pickupLng: coords.longitude });
+      setMapKey((k) => k + 1);
     } catch (e) {
       Alert.alert('Could not attach location', errorMessage(e));
     } finally {
@@ -87,15 +99,56 @@ export function RequestCollectionScreen({
         placeholder="House number, street and town"
         placeholderTextColor={colors.textMuted}
         value={address}
-        onChangeText={setAddress}
+        onChangeText={(text) => {
+          setAddress(text);
+          setPin(undefined);
+        }}
         maxLength={300}
       />
+      <AppText variant="label">Pickup point</AppText>
       <Button
         variant="soft"
-        disabled={busy}
-        label={pin ? 'Remove location pin' : 'Attach current location (optional)'}
-        onPress={() => (pin ? setPin(undefined) : locate())}
+        disabled={busy || address.trim().length < 5}
+        label="Find address on map"
+        onPress={() => locate(true)}
       />
+      <View style={styles.options}>
+        <Button
+          variant="linkText"
+          disabled={busy}
+          label="Use current location"
+          onPress={() => locate(false)}
+        />
+        {!showMap && (
+          <Button variant="linkText" label="Pick on map" onPress={() => setShowMap(true)} />
+        )}
+      </View>
+      {showMap && (
+        <>
+          <AppText>
+            {pin
+              ? 'Check the pin before requesting. Tap the map to move it.'
+              : 'Zoom in and tap your pickup point.'}
+          </AppText>
+          <SafeMapView
+            key={mapKey}
+            style={styles.map}
+            initialRegion={{
+              latitude: pin?.pickupLat ?? 7.87,
+              longitude: pin?.pickupLng ?? 80.77,
+              latitudeDelta: pin ? 0.012 : 6,
+              longitudeDelta: pin ? 0.012 : 6,
+            }}
+            onPress={({ nativeEvent: { coordinate } }) =>
+              setPin({ pickupLat: coordinate.latitude, pickupLng: coordinate.longitude })
+            }
+          >
+            {pin && (
+              <SafeMarker coordinate={{ latitude: pin.pickupLat, longitude: pin.pickupLng }} />
+            )}
+          </SafeMapView>
+        </>
+      )}
       <AppText variant="label">Pickup date (YYYY-MM-DD)</AppText>
       <TextInput style={styles.field} value={date} onChangeText={setDate} maxLength={10} />
       <AppText variant="label">Time slot</AppText>
@@ -113,6 +166,7 @@ export function RequestCollectionScreen({
         label="Request collection"
         loading={busy}
         disabled={
+          !pin ||
           busy ||
           address.trim().length < 5 ||
           !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
@@ -243,6 +297,7 @@ export function RequestDetailsScreen({
 }
 
 const styles = StyleSheet.create({
+  map: { height: 230 },
   page: { padding: 20, gap: 14 },
   field: {
     backgroundColor: colors.surface,
