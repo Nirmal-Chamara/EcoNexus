@@ -103,3 +103,31 @@ export interface CreatePickupDto {
   images?: string[];
   scheduledTime?: string;
 }
+
+export interface OptimizedRouteStop {
+  id: string;
+  latitude: number;
+  longitude: number;
+  addressText?: string;
+  wasteType?: string;
+  estimatedWeight?: number;
+  status?: string;
+  stopOrder: number;
+  legDistanceMeters: number;
+  cumulativeDistanceMeters: number;
+  etaMinutes: number;
+}
+
+export interface OptimizedRoutePlan {
+  start: { latitude: number; longitude: number };
+  destinationHub: { name: string; latitude: number; longitude: number };
+  orderedStops: OptimizedRouteStop[];
+  totalStops: number;
+  totalDistanceMeters: number;
+  totalDistanceKm: number;
+  hubLegMeters: number;
+  estimatedTotalMinutes: number;
+  naiveDistanceMeters: number;
+  distanceSavedMeters: number;
+  distanceSavedKm: number;
+}

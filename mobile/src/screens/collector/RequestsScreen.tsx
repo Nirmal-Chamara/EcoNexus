@@ -17,7 +17,9 @@ import { onboardingTheme } from '../../theme/onboardingTheme';
 import { radii, spacing } from '../../theme';
 import { pickupService } from '../../services/pickup.service';
 import { collectorService } from '../../services/collector.service';
-import { PickupRequest } from '../../types/collector';
+import { socketService } from '../../services/socket.service';
+import { optimizeAssignedPickupsLocally } from '../../utils/routeOptimizer';
+import type { OptimizedRoutePlan, OptimizedRouteStop, PickupRequest } from '../../types/collector';
 import * as Location from 'expo-location';
 
 const MATERIAL_CONFIG: Record<string, { emoji: string; bg: string; color: string; border: string }> = {
@@ -46,6 +48,10 @@ export default function RequestsScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [acceptingId, setAcceptingId] = useState<string | null>(null);
+  const [socketConnected, setSocketConnected] = useState(socketService.isConnected());
+  const [isRouteOptimized, setIsRouteOptimized] = useState(false);
+  const [optimizingRoute, setOptimizingRoute] = useState(false);
+  const [routePlan, setRoutePlan] = useState<OptimizedRoutePlan | null>(null);
 
   const fetchNearby = useCallback(async () => {
     try {
@@ -89,6 +95,83 @@ export default function RequestsScreen() {
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  useEffect(() => {
+    let active = true;
+    void socketService
+      .connect()
+      .then((sock) => {
+        if (!active) return;
+        socketService.joinAvailablePool();
+        setSocketConnected(sock.connected);
+      })
+      .catch(() => {});
+
+    const unsubNew = socketService.onNewPickupRequest((newOrder: any) => {
+      if (!active || !newOrder?.id) return;
+      setNearbyRequests((prev) =>
+        prev.some((p) => p.id === newOrder.id) ? prev : [newOrder as PickupRequest, ...prev]
+      );
+    });
+
+    return () => {
+      active = false;
+      unsubNew();
+    };
+  }, []);
+
+  const handleOptimizeRoute = async () => {
+    if (isRouteOptimized) {
+      setIsRouteOptimized(false);
+      return;
+    }
+
+    try {
+      setOptimizingRoute(true);
+      let lat = 6.9271;
+      let lng = 79.8612;
+      try {
+        const { status } = await Location.requestForegroundPermissionsAsync();
+        if (status === 'granted') {
+          const loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+          lat = loc.coords.latitude;
+          lng = loc.coords.longitude;
+        }
+      } catch {
+        // Fallback coordinates
+      }
+
+      const apiPlan = await collectorService.getOptimizedRoute(lat, lng).catch(() => null);
+      const activeAssigned = assignedPickups.filter(
+        (p) => p.status === 'ACCEPTED' || p.status === 'IN_TRANSIT'
+      );
+      const plan =
+        apiPlan && (apiPlan.orderedStops.length > 0 || activeAssigned.length === 0)
+          ? apiPlan
+          : optimizeAssignedPickupsLocally({ latitude: lat, longitude: lng }, assignedPickups);
+
+      setRoutePlan(plan);
+      setIsRouteOptimized(true);
+    } finally {
+      setOptimizingRoute(false);
+    }
+  };
+
+  const stopMetaMap = new Map<string, OptimizedRouteStop>(
+    (routePlan?.orderedStops || []).map((s) => [s.id, s])
+  );
+
+  const displayedAssignedPickups = (() => {
+    if (!isRouteOptimized || !routePlan) return assignedPickups;
+    const rankMap = new Map<string, number>(
+      routePlan.orderedStops.map((s) => [s.id, s.stopOrder])
+    );
+    return [...assignedPickups].sort((a, b) => {
+      const rankA = rankMap.get(a.id) ?? Number.MAX_SAFE_INTEGER;
+      const rankB = rankMap.get(b.id) ?? Number.MAX_SAFE_INTEGER;
+      return rankA - rankB;
+    });
+  })();
 
   const onRefresh = () => {
     setRefreshing(true);
@@ -202,6 +285,7 @@ export default function RequestsScreen() {
   const renderAssignedItem = ({ item }: { item: PickupRequest }) => {
     const badge = getMaterialBadge(item.waste_type);
     const isCompleted = item.status === 'COMPLETED';
+    const stopMeta = isRouteOptimized ? stopMetaMap.get(item.id) : undefined;
 
     return (
       <TouchableOpacity
@@ -210,9 +294,16 @@ export default function RequestsScreen() {
         onPress={() => navigation.navigate('RequestDetails', { pickupId: item.id })}
       >
         <View style={styles.cardHeader}>
-          <View style={[styles.typeBadge, { backgroundColor: badge.bg, borderColor: badge.border }]}>
-            <Text style={styles.typeBadgeEmoji}>{badge.emoji}</Text>
-            <Text style={[styles.typeBadgeText, { color: badge.color }]}>{item.waste_type}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+            {stopMeta && (
+              <View style={styles.stopOrderBadge}>
+                <Text style={styles.stopOrderText}>Stop #{stopMeta.stopOrder}</Text>
+              </View>
+            )}
+            <View style={[styles.typeBadge, { backgroundColor: badge.bg, borderColor: badge.border }]}>
+              <Text style={styles.typeBadgeEmoji}>{badge.emoji}</Text>
+              <Text style={[styles.typeBadgeText, { color: badge.color }]}>{item.waste_type}</Text>
+            </View>
           </View>
 
           <View
@@ -247,6 +338,13 @@ export default function RequestsScreen() {
         ) : null}
 
         <View style={styles.metaRow}>
+          {stopMeta && (
+            <View style={[styles.metaChip, { backgroundColor: '#ECFDF5', borderColor: '#A7F3D0' }]}>
+              <Text style={[styles.metaChipText, { color: '#047857' }]}>
+                🛣️ +{(stopMeta.legDistanceMeters / 1000).toFixed(1)} km • ETA {stopMeta.etaMinutes}m
+              </Text>
+            </View>
+          )}
           {item.estimated_weight ? (
             <View style={styles.metaChip}>
               <Text style={styles.metaChipText}>⚖️ {Number(item.estimated_weight).toFixed(1)} kg</Text>
@@ -274,7 +372,9 @@ export default function RequestsScreen() {
       <View style={styles.topBar}>
         <View style={styles.topBadge}>
           <Ionicons name="radio" size={13} color="#059669" />
-          <Text style={styles.topBadgeText}>SECTOR DISPATCH • LIVE BROADCAST</Text>
+          <Text style={styles.topBadgeText}>
+            {socketConnected ? 'LIVE SOCKET CONNECTED' : 'SECTOR DISPATCH • LIVE BROADCAST'}
+          </Text>
         </View>
         <Text style={styles.screenTitle}>Pickup Requests</Text>
         <Text style={styles.screenSubtitle}>
@@ -321,11 +421,61 @@ export default function RequestsScreen() {
         </View>
       ) : (
         <FlatList
-          data={tab === 'NEARBY' ? nearbyRequests : assignedPickups}
+          data={tab === 'NEARBY' ? nearbyRequests : displayedAssignedPickups}
           keyExtractor={(item) => item.id}
           renderItem={tab === 'NEARBY' ? renderNearbyItem : renderAssignedItem}
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
+          ListHeaderComponent={
+            tab === 'ASSIGNED' && assignedPickups.length > 0 ? (
+              <View style={styles.optimizerCard}>
+                <View style={styles.optimizerTopRow}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.optimizerTag}>MULTI-STOP ROUTE OPTIMIZER (TSP)</Text>
+                    <Text style={styles.optimizerTitle}>
+                      {isRouteOptimized && routePlan
+                        ? `${routePlan.totalStops} Active Stops • ${routePlan.totalDistanceKm.toFixed(1)} km total`
+                        : `${assignedPickups.filter((p) => p.status !== 'COMPLETED').length} Active Stops Ready`}
+                    </Text>
+                  </View>
+                  <TouchableOpacity
+                    style={[styles.optimizeBtn, isRouteOptimized && styles.optimizeBtnActive]}
+                    onPress={() => void handleOptimizeRoute()}
+                    disabled={optimizingRoute}
+                  >
+                    {optimizingRoute ? (
+                      <ActivityIndicator size="small" color="#FFFFFF" />
+                    ) : (
+                      <>
+                        <Ionicons
+                          name={isRouteOptimized ? 'refresh' : 'git-network-outline'}
+                          size={14}
+                          color="#FFFFFF"
+                        />
+                        <Text style={styles.optimizeBtnText}>
+                          {isRouteOptimized ? 'Reset Order' : 'Optimize Stops'}
+                        </Text>
+                      </>
+                    )}
+                  </TouchableOpacity>
+                </View>
+
+                {isRouteOptimized && routePlan && (
+                  <View style={styles.optimizerStatsRow}>
+                    <Text style={styles.optimizerStatPill}>
+                      ⏱ Est. {routePlan.estimatedTotalMinutes} mins
+                    </Text>
+                    <Text style={styles.optimizerStatPill}>
+                      🌱 Saved {routePlan.distanceSavedKm.toFixed(2)} km
+                    </Text>
+                    <Text style={styles.optimizerStatPill}>
+                      🏭 {routePlan.destinationHub.name}
+                    </Text>
+                  </View>
+                )}
+              </View>
+            ) : undefined
+          }
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
@@ -649,5 +799,74 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: '#64748B',
     fontWeight: '500',
+  },
+
+  /* Route Optimizer Banner */
+  optimizerCard: {
+    backgroundColor: '#064E3B',
+    borderRadius: 16,
+    padding: 14,
+    marginBottom: 12,
+  },
+  optimizerTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  optimizerTag: {
+    fontSize: 9.5,
+    fontWeight: '800',
+    color: '#86EFAC',
+    letterSpacing: 0.6,
+  },
+  optimizerTitle: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    marginTop: 2,
+  },
+  optimizeBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: '#059669',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 10,
+  },
+  optimizeBtnActive: {
+    backgroundColor: '#0F172A',
+  },
+  optimizeBtnText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#FFFFFF',
+  },
+  optimizerStatsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginTop: 10,
+  },
+  optimizerStatPill: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#ECFDF5',
+    backgroundColor: 'rgba(255,255,255,0.14)',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 8,
+  },
+  stopOrderBadge: {
+    backgroundColor: '#064E3B',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 8,
+  },
+  stopOrderText: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#FFFFFF',
   },
 });
