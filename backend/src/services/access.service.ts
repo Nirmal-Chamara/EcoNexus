@@ -56,7 +56,13 @@ export async function authenticateAccessToken(
       'TOKEN_REVOKED'
     );
   }
-  return { id: user.id, role: user.role, status: user.status, emailVerified: Boolean(user.email_verified_at) };
+  return {
+    id: user.id,
+    role: user.role,
+    status: user.status,
+    emailVerified:
+      env.DEV_SKIP_EMAIL_VERIFICATION || Boolean(user.email_verified_at),
+  };
 }
 
 export function assertActive(user: AuthUser): void {

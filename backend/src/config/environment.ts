@@ -179,5 +179,7 @@ export function readEnvironment(source: NodeJS.ProcessEnv) {
     DATABASE_SSL_CA: source.DATABASE_SSL_CA?.replace(/\\n/g, '\n') || '',
     EMAIL_OUTBOX_KEY: source.EMAIL_OUTBOX_KEY || '',
     APP_LINK_BASE_URL: source.APP_LINK_BASE_URL || 'econexus://',
+    DEV_SKIP_EMAIL_VERIFICATION:
+      name === 'development' && source.DEV_SKIP_EMAIL_VERIFICATION === 'true',
   };
 }

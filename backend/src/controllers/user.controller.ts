@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import type { PoolClient } from 'pg';
 import { pool } from '../config/database';
+import { env } from '../config/env';
 import { AccountPolicyService } from '../services/account-policy.service';
 import { IdentityLinkService } from '../services/identity-link.service';
 import { AppError } from '../utils/AppError';
@@ -80,7 +81,11 @@ export class UserController {
 
       res.status(200).json({
         message: 'Profile retrieved successfully',
-        data: result.rows[0],
+        data: {
+          ...result.rows[0],
+          emailVerified:
+            env.DEV_SKIP_EMAIL_VERIFICATION || result.rows[0].emailVerified,
+        },
       });
     } catch (error) {
       next(error);
@@ -137,7 +142,11 @@ export class UserController {
 
       res.status(200).json({
         message: 'Profile updated successfully',
-        data: result.rows[0],
+        data: {
+          ...result.rows[0],
+          emailVerified:
+            env.DEV_SKIP_EMAIL_VERIFICATION || result.rows[0].emailVerified,
+        },
       });
     } catch (error) {
       if (
