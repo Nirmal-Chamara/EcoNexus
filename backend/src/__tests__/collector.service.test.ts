@@ -64,4 +64,47 @@ describe('CollectorService', () => {
     expect(CollectorModel.getStats).toHaveBeenCalledWith('col-1');
     expect(stats).toEqual(mockStats);
   });
+
+  it('filters completed pickups and builds an optimized route from collector GPS', async () => {
+    (CollectorModel.getProfile as jest.Mock).mockResolvedValue({
+      user_id: 'col-1',
+      latitude: 6.9271,
+      longitude: 79.8612,
+    });
+    (CollectorModel.getAssignedPickups as jest.Mock).mockResolvedValue([
+      {
+        id: 'pick-done',
+        status: 'COMPLETED',
+        latitude: 6.9,
+        longitude: 79.87,
+        address_text: 'Completed Stop',
+        waste_type: 'PLASTIC',
+        estimated_weight: 5,
+      },
+      {
+        id: 'pick-far',
+        status: 'ACCEPTED',
+        latitude: 6.76,
+        longitude: 80.22,
+        address_text: 'Far Active Stop',
+        waste_type: 'CARDBOARD',
+        estimated_weight: 10,
+      },
+      {
+        id: 'pick-near',
+        status: 'IN_TRANSIT',
+        latitude: 6.915,
+        longitude: 79.875,
+        address_text: 'Near Active Stop',
+        waste_type: 'PLASTIC',
+        estimated_weight: 8,
+      },
+    ]);
+
+    const routePlan = await CollectorService.getOptimizedRoute('col-1');
+
+    expect(routePlan.totalStops).toBe(2);
+    expect(routePlan.orderedStops[0].id).toBe('pick-near');
+    expect(routePlan.orderedStops[1].id).toBe('pick-far');
+  });
 });

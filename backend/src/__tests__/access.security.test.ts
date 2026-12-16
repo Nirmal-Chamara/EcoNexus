@@ -32,6 +32,7 @@ jest.mock('../controllers/collector.controller', () => ({
       'updateProfile',
       'getAssignedPickups',
       'getStats',
+      'getOptimizedRoute',
     ].map((name) => [
       name,
       (_req: express.Request, res: express.Response) => res.json({ ok: true }),
