@@ -11,14 +11,12 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
-import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import AppText from '../../components/waste/AppText';
 import Button from '../../components/waste/Button';
 import Card from '../../components/waste/Card';
 import Chip from '../../components/waste/Chip';
 import StatusBadge from '../../components/waste/StatusBadge';
-import type { UserTabParamList } from '../../navigation/UserNavigator';
 import type { WasteStackParamList } from '../../navigation/WasteNavigator';
 import { colors, radii } from '../../theme/wasteTheme';
 import type { WasteListing, WasteSummary } from '../../types/waste';
@@ -269,9 +267,7 @@ export default function MyListingsScreen({ navigation }: Props) {
                 onEdit={() => navigation.navigate('EditListing', { id: item.id })}
                 onTrack={() =>
                   item.request_id
-                    ? navigation
-                        .getParent<BottomTabNavigationProp<UserTabParamList>>()
-                        ?.navigate('TrackTab', { pickupId: item.request_id })
+                    ? navigation.navigate('RequestDetails', { id: item.request_id })
                     : Alert.alert('No request found', 'This listing has no active collection request.')
                 }
                 onDelete={() => confirmDelete(item)}

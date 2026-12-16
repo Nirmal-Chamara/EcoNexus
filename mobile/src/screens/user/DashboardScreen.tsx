@@ -46,7 +46,7 @@ export default function DashboardScreen({ navigation }: Props) {
   };
 
   const handleStartListing = () => {
-    navigation?.navigate('ListWaste');
+    navigation?.navigate('Activity', { screen: 'AddListing', initial: false });
   };
 
   const handleViewMap = () => {
