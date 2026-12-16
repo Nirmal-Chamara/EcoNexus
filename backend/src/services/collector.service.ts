@@ -40,6 +40,13 @@ export class CollectorService {
         is_available: false,
         rating: 0,
         completed_pickups: 0,
+        service_area_radius_km: 8.5,
+        primary_zone: 'Ratnapura Central & East',
+        sub_zones: ['Kuruwita North', 'Kahawatta Road Corridor'],
+        accepted_waste_streams: ['plastic', 'paper', 'metal', 'ewaste'],
+        operating_days: ['MON', 'TUE', 'WED', 'THU', 'FRI'],
+        shift_start: '08:00 AM',
+        shift_end: '05:30 PM',
       };
     }
     return profile;
