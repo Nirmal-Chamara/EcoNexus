@@ -392,10 +392,10 @@ export default function DashboardScreen() {
       <View style={styles.quickBar}>
         <TouchableOpacity
           style={styles.quickActionItem}
-          onPress={() => setIsWeighModalVisible(true)}
+          onPress={() => navigation.navigate('RequestsTab')}
         >
-          <Text style={styles.quickActionIcon}>⛶</Text>
-          <Text style={styles.quickActionLabel}>QR Scan</Text>
+          <Text style={styles.quickActionIcon}>📋</Text>
+          <Text style={styles.quickActionLabel}>Pickups</Text>
         </TouchableOpacity>
 
         <View style={styles.quickBarDivider} />
@@ -527,14 +527,14 @@ export default function DashboardScreen() {
               </TouchableOpacity>
             </View>
 
-            {/* Weigh / QR Scan Primary Button */}
+            {/* Weigh & Verify Primary Button */}
             <TouchableOpacity
               style={styles.qrWeighBtn}
               onPress={() => {
                 setIsWeighModalVisible(true);
               }}
             >
-              <Text style={styles.qrWeighBtnText}>⛶ Open QR Scanner to Weigh</Text>
+              <Text style={styles.qrWeighBtnText}>⚖️ Weigh & Verify Collection</Text>
             </TouchableOpacity>
           </View>
 

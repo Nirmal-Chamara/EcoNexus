@@ -11,7 +11,6 @@ import {
   Dimensions,
   TextInput,
   ActivityIndicator,
-  Modal,
 } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { useNavigation, useRoute } from '@react-navigation/native';
@@ -19,13 +18,6 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { pickupService } from '../../services/pickup.service';
 
 const { width } = Dimensions.get('window');
-
-function parseHandshakePin(payload: string): string | null {
-  const explicitMatch = payload.match(/PIN[=:](\d{4})/i);
-  if (explicitMatch) return explicitMatch[1];
-  const digitsMatch = payload.match(/\b(\d{4})\b/);
-  return digitsMatch ? digitsMatch[1] : null;
-}
 
 interface Props {
   pickupId?: string;
@@ -45,9 +37,6 @@ export default function UpdateCollectionScreen(props: Props) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [scalePhotoUri, setScalePhotoUri] = useState<string | null>(null);
   const [photoLabel, setPhotoLabel] = useState('Scale_Reading_0815.jpg');
-  const [qrModalVisible, setQrModalVisible] = useState(false);
-  const [qrInput, setQrInput] = useState('');
-  const [qrVerified, setQrVerified] = useState(false);
 
   // Material breakdowns
   const [materials] = useState([
@@ -128,24 +117,9 @@ export default function UpdateCollectionScreen(props: Props) {
     ]);
   };
 
-  const handleQrApply = (rawPayload: string) => {
-    const parsed = parseHandshakePin(rawPayload.trim());
-    if (!parsed) {
-      const err = 'Could not detect a 4-digit handshake PIN inside that QR payload.';
-      if (Platform.OS === 'web') window.alert(err);
-      else Alert.alert('Invalid QR Payload', err);
-      return;
-    }
-    setPinDigits(parsed.split(''));
-    setQrVerified(true);
-    setQrModalVisible(false);
-    setQrInput('');
-  };
-
   const handlePinDigitChange = (index: number, value: string) => {
     const clean = value.replace(/[^0-9]/g, '').slice(-1);
     setPinDigits((prev) => prev.map((d, i) => (i === index ? clean : d)));
-    setQrVerified(false);
   };
 
   // Handle Confirm Weigh & Mark Picked Up
@@ -418,28 +392,14 @@ export default function UpdateCollectionScreen(props: Props) {
       <View style={styles.handshakeCard}>
         <View style={styles.handshakeHeaderRow}>
           <View>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <Text style={styles.handshakeTitle}>Generator Verification Hand-off</Text>
-              {qrVerified && (
-                <View style={styles.qrVerifiedPill}>
-                  <Text style={styles.qrVerifiedText}>QR Verified</Text>
-                </View>
-              )}
-            </View>
+            <Text style={styles.handshakeTitle}>Generator Verification Hand-off</Text>
             <Text style={styles.generatorName}>Household Citizen: Sarah Chen</Text>
           </View>
-          <TouchableOpacity
-            style={styles.scanQrBtn}
-            onPress={() => setQrModalVisible(true)}
-          >
-            <Ionicons name="qr-code-outline" size={16} color="#FFFFFF" />
-            <Text style={styles.scanQrBtnText}>Scan QR</Text>
-          </TouchableOpacity>
         </View>
 
         {/* 4-digit PIN Handshake */}
         <View style={styles.pinSection}>
-          <Text style={styles.pinLabel}>Generator Handshake PIN (Tap digit or scan QR)</Text>
+          <Text style={styles.pinLabel}>Generator Handshake PIN (Tap digit to edit)</Text>
           <View style={styles.pinBoxesRow}>
             {pinDigits.map((d, index) => (
               <TextInput
@@ -500,63 +460,6 @@ export default function UpdateCollectionScreen(props: Props) {
           <Text style={styles.discrepancyBtnText}>Report Issue / Weight Discrepancy</Text>
         </TouchableOpacity>
       </View>
-
-      {/* ── Citizen Hand-off QR Scanner Modal ──────────────────── */}
-      <Modal
-        visible={qrModalVisible}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setQrModalVisible(false)}
-      >
-        <View style={styles.qrBackdrop}>
-          <View style={styles.qrSheet}>
-            <View style={styles.qrHeader}>
-              <View>
-                <Text style={styles.qrModalTitle}>Scan Citizen Hand-off QR</Text>
-                <Text style={styles.qrModalSub}>Point viewfinder at citizen receipt QR or enter token</Text>
-              </View>
-              <TouchableOpacity onPress={() => setQrModalVisible(false)} style={styles.qrCloseBtn}>
-                <Ionicons name="close" size={20} color="#475569" />
-              </TouchableOpacity>
-            </View>
-
-            <View style={styles.qrViewfinder}>
-              <View style={[styles.qrCorner, styles.qrTopLeft]} />
-              <View style={[styles.qrCorner, styles.qrTopRight]} />
-              <View style={[styles.qrCorner, styles.qrBottomLeft]} />
-              <View style={[styles.qrCorner, styles.qrBottomRight]} />
-              <Ionicons name="qr-code-outline" size={64} color="#34D399" />
-              <Text style={styles.qrScanHint}>Align citizen QR inside emerald frame</Text>
-            </View>
-
-            <TouchableOpacity
-              style={styles.qrSimBtn}
-              onPress={() => handleQrApply(`ECONEXUS-HANDOFF:${pickupId}:PIN=4821`)}
-            >
-              <Ionicons name="scan-outline" size={16} color="#FFFFFF" />
-              <Text style={styles.qrSimBtnText}>Detect Citizen QR (Sarah Chen • #4821)</Text>
-            </TouchableOpacity>
-
-            <Text style={styles.qrOrLabel}>Or paste scanned QR string / PIN</Text>
-            <View style={styles.qrInputRow}>
-              <TextInput
-                value={qrInput}
-                onChangeText={setQrInput}
-                placeholder="e.g. ECONEXUS:PIN=4821 or 4821"
-                placeholderTextColor="#94A3B8"
-                style={styles.qrTokenInput}
-                autoCapitalize="characters"
-              />
-              <TouchableOpacity
-                style={styles.qrApplyBtn}
-                onPress={() => handleQrApply(qrInput)}
-              >
-                <Text style={styles.qrApplyBtnText}>Apply</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      </Modal>
     </ScrollView>
   );
 }
@@ -1065,20 +968,6 @@ const styles = StyleSheet.create({
     color: '#64748B',
     marginTop: 2,
   },
-  scanQrBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#059669',
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 10,
-    gap: 6,
-  },
-  scanQrBtnText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#FFFFFF',
-  },
   pinSection: {
     alignItems: 'center',
     paddingVertical: 6,
@@ -1120,124 +1009,6 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 10,
     left: 10,
-  },
-  qrVerifiedPill: {
-    backgroundColor: '#DCFCE7',
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 8,
-  },
-  qrVerifiedText: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: '#15803D',
-  },
-  qrBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.72)',
-    justifyContent: 'flex-end',
-  },
-  qrSheet: {
-    backgroundColor: '#FFFFFF',
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    padding: 20,
-    paddingBottom: 32,
-  },
-  qrHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: 16,
-  },
-  qrModalTitle: {
-    fontSize: 17,
-    fontWeight: '800',
-    color: '#0F172A',
-  },
-  qrModalSub: {
-    fontSize: 12,
-    color: '#64748B',
-    marginTop: 2,
-  },
-  qrCloseBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: '#F1F5F9',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  qrViewfinder: {
-    height: 170,
-    backgroundColor: '#064E3B',
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-    position: 'relative',
-    marginBottom: 14,
-  },
-  qrCorner: {
-    position: 'absolute',
-    width: 24,
-    height: 24,
-    borderColor: '#34D399',
-  },
-  qrTopLeft: { top: 14, left: 14, borderTopWidth: 3, borderLeftWidth: 3 },
-  qrTopRight: { top: 14, right: 14, borderTopWidth: 3, borderRightWidth: 3 },
-  qrBottomLeft: { bottom: 14, left: 14, borderBottomWidth: 3, borderLeftWidth: 3 },
-  qrBottomRight: { bottom: 14, right: 14, borderBottomWidth: 3, borderRightWidth: 3 },
-  qrScanHint: {
-    marginTop: 10,
-    fontSize: 11,
-    color: '#A7F3D0',
-    fontWeight: '600',
-  },
-  qrSimBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#059669',
-    borderRadius: 12,
-    paddingVertical: 12,
-    gap: 8,
-    marginBottom: 14,
-  },
-  qrSimBtnText: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: '#FFFFFF',
-  },
-  qrOrLabel: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#64748B',
-    marginBottom: 6,
-  },
-  qrInputRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  qrTokenInput: {
-    flex: 1,
-    borderWidth: 1,
-    borderColor: '#CBD5E1',
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-    fontSize: 13,
-    color: '#0F172A',
-  },
-  qrApplyBtn: {
-    backgroundColor: '#0F172A',
-    borderRadius: 10,
-    paddingHorizontal: 16,
-    justifyContent: 'center',
-  },
-  qrApplyBtnText: {
-    color: '#FFFFFF',
-    fontWeight: '700',
-    fontSize: 13,
   },
 
   /* Destination Card */
