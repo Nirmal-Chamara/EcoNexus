@@ -220,9 +220,22 @@ export default function ProfileScreen() {
           </View>
         </View>
 
-        <Pressable accessibilityRole="button" style={styles.menuItemRow} onPress={() => navigation.navigate('SignInMethods')}>
-          <Text style={styles.menuItemTitle}>Sign-in methods</Text>
-        </Pressable>
+        <View style={[styles.preferencesCard, { padding: 4, marginBottom: 16 }]}>
+          <Pressable
+            accessibilityRole="button"
+            style={styles.menuItemRow}
+            onPress={() => navigation.navigate('SignInMethods')}
+          >
+            <View style={[styles.menuItemIconBg, { backgroundColor: '#DCFCE7' }]}>
+              <Ionicons name="key-outline" size={18} color="#059669" />
+            </View>
+            <View style={styles.menuItemTextCol}>
+              <Text style={styles.menuItemTitle}>Sign-in methods</Text>
+              <Text style={styles.menuItemSubtitle}>Connect Google &amp; manage login</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color="#9CA3AF" />
+          </Pressable>
+        </View>
         {/* Infrastructure & Environment Section */}
         <View style={styles.sectionHeaderRow}>
           <View style={styles.sectionTitleRow}>
@@ -725,9 +738,23 @@ export default function ProfileScreen() {
 
         <View style={styles.menuDivider} />
 
-        <Pressable accessibilityRole="button" style={styles.menuItemRow} onPress={() => navigation.navigate('SignInMethods')}>
-          <Text style={styles.menuItemTitle}>Sign-in methods</Text>
+        {/* Sign-in Methods */}
+        <Pressable
+          accessibilityRole="button"
+          style={styles.menuItemRow}
+          onPress={() => navigation.navigate('SignInMethods')}
+        >
+          <View style={[styles.menuItemIconBg, { backgroundColor: '#DCFCE7' }]}>
+            <Ionicons name="key-outline" size={18} color="#059669" />
+          </View>
+          <View style={styles.menuItemTextCol}>
+            <Text style={styles.menuItemTitle}>Sign-in methods</Text>
+            <Text style={styles.menuItemSubtitle}>Connect Google &amp; manage login</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color="#9CA3AF" />
         </Pressable>
+
+        <View style={styles.menuDivider} />
         {/* Privacy & Security */}
         <Pressable
           accessibilityRole="button"

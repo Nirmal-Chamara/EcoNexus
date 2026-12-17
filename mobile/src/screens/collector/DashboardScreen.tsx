@@ -17,6 +17,7 @@ import { useNavigation } from '@react-navigation/native';
 import { useAuth } from '../../context/AuthContext';
 import { collectorService } from '../../services/collector.service';
 import { pickupService } from '../../services/pickup.service';
+import { socketService } from '../../services/socket.service';
 import { CollectorProfile, PickupRequest } from '../../types/collector';
 import * as Location from 'expo-location';
 import UpdateCollectionScreen from './UpdateCollectionScreen';
@@ -41,6 +42,7 @@ export default function DashboardScreen() {
   const [scaleWeight, setScaleWeight] = useState(8.0);
   const [extraCompletedCount, setExtraCompletedCount] = useState(0);
   const [extraVolumeKg, setExtraVolumeKg] = useState(0);
+  const [gpsBroadcasting, setGpsBroadcasting] = useState(false);
 
   const loadData = useCallback(async () => {
     try {
@@ -79,6 +81,59 @@ export default function DashboardScreen() {
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  // Real-time dispatch socket & periodic GPS location broadcast while on duty
+  useEffect(() => {
+    const hasActiveRoute = assignedPickups.some(
+      (p) => p.status === 'ACCEPTED' || p.status === 'IN_TRANSIT'
+    );
+    const shouldBroadcast = Boolean(profile?.is_available) || hasActiveRoute;
+    if (!shouldBroadcast) {
+      setGpsBroadcasting(false);
+      return;
+    }
+
+    let isMounted = true;
+    void socketService
+      .connect()
+      .then(() => {
+        if (isMounted && profile?.is_available) {
+          socketService.joinAvailablePool();
+        }
+      })
+      .catch(() => {});
+
+    const unsubNewPickup = socketService.onNewPickupRequest(() => {
+      if (isMounted) void loadData();
+    });
+
+    const pushGpsUpdate = async () => {
+      try {
+        const { status } = await Location.requestForegroundPermissionsAsync();
+        if (status !== 'granted' || !isMounted) return;
+        const loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+        if (!isMounted) return;
+        await collectorService.updateLocation({
+          latitude: loc.coords.latitude,
+          longitude: loc.coords.longitude,
+        });
+        if (isMounted) setGpsBroadcasting(true);
+      } catch {
+        // Non-blocking in emulator/web
+      }
+    };
+
+    void pushGpsUpdate();
+    const interval = setInterval(() => {
+      void pushGpsUpdate();
+    }, 25000);
+
+    return () => {
+      isMounted = false;
+      unsubNewPickup();
+      clearInterval(interval);
+    };
+  }, [profile?.is_available, assignedPickups, loadData]);
 
   const onRefresh = () => {
     setRefreshing(true);
@@ -235,28 +290,33 @@ export default function DashboardScreen() {
           </View>
 
           {/* Online Toggle Pill */}
-          <TouchableOpacity
-            style={[
-              styles.onlinePill,
-              profile?.is_available ? styles.onlinePillActive : styles.onlinePillInactive,
-            ]}
-            onPress={handleToggleOnline}
-          >
-            <View
+          <View style={{ alignItems: 'flex-end', gap: 4 }}>
+            <TouchableOpacity
               style={[
-                styles.statusDot,
-                { backgroundColor: profile?.is_available ? '#10B981' : '#9CA3AF' },
+                styles.onlinePill,
+                profile?.is_available ? styles.onlinePillActive : styles.onlinePillInactive,
               ]}
-            />
-            <Text
-              style={[
-                styles.statusPillText,
-                { color: profile?.is_available ? '#065F46' : '#6B7280' },
-              ]}
+              onPress={handleToggleOnline}
             >
-              {profile?.is_available ? 'Online' : 'Offline'}
-            </Text>
-          </TouchableOpacity>
+              <View
+                style={[
+                  styles.statusDot,
+                  { backgroundColor: profile?.is_available ? '#10B981' : '#9CA3AF' },
+                ]}
+              />
+              <Text
+                style={[
+                  styles.statusPillText,
+                  { color: profile?.is_available ? '#065F46' : '#6B7280' },
+                ]}
+              >
+                {profile?.is_available ? 'Online' : 'Offline'}
+              </Text>
+            </TouchableOpacity>
+            {gpsBroadcasting && (
+              <Text style={styles.gpsLiveText}>● GPS Live</Text>
+            )}
+          </View>
         </View>
 
         {/* 3 Metric Tiles */}
@@ -332,10 +392,10 @@ export default function DashboardScreen() {
       <View style={styles.quickBar}>
         <TouchableOpacity
           style={styles.quickActionItem}
-          onPress={() => setIsWeighModalVisible(true)}
+          onPress={() => navigation.navigate('RequestsTab')}
         >
-          <Text style={styles.quickActionIcon}>⛶</Text>
-          <Text style={styles.quickActionLabel}>QR Scan</Text>
+          <Text style={styles.quickActionIcon}>📋</Text>
+          <Text style={styles.quickActionLabel}>Pickups</Text>
         </TouchableOpacity>
 
         <View style={styles.quickBarDivider} />
@@ -352,7 +412,7 @@ export default function DashboardScreen() {
 
         <TouchableOpacity
           style={styles.quickActionItem}
-          onPress={() => navigation.navigate('ServiceArea')}
+          onPress={() => navigation.navigate('RequestsTab')}
         >
           <Text style={styles.quickActionIcon}>📍</Text>
           <Text style={styles.quickActionLabel}>Optimizer</Text>
@@ -467,14 +527,14 @@ export default function DashboardScreen() {
               </TouchableOpacity>
             </View>
 
-            {/* Weigh / QR Scan Primary Button */}
+            {/* Weigh & Verify Primary Button */}
             <TouchableOpacity
               style={styles.qrWeighBtn}
               onPress={() => {
                 setIsWeighModalVisible(true);
               }}
             >
-              <Text style={styles.qrWeighBtnText}>⛶ Open QR Scanner to Weigh</Text>
+              <Text style={styles.qrWeighBtnText}>⚖️ Weigh & Verify Collection</Text>
             </TouchableOpacity>
           </View>
 
@@ -871,6 +931,11 @@ const styles = StyleSheet.create({
   statusPillText: {
     fontSize: 12,
     fontWeight: '700',
+  },
+  gpsLiveText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#059669',
   },
 
   /* 3 Metric Tiles */

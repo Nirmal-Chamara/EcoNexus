@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -12,6 +12,7 @@ import {
   TextInput,
   ActivityIndicator,
 } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { pickupService } from '../../services/pickup.service';
@@ -29,16 +30,16 @@ export default function UpdateCollectionScreen(props: Props) {
   const pickupId = props.pickupId || route.params?.pickupId || 'ECO-8492';
 
   // Mission state
-  const [missionTimer, setMissionTimer] = useState('00:14:22');
-  const [scaleBleConnected, setScaleBleConnected] = useState(true);
+  const [missionTimer] = useState('00:14:22');
   const [currentWeight, setCurrentWeight] = useState(8.15);
   const [isTared, setIsTared] = useState(false);
   const [pinDigits, setPinDigits] = useState(['4', '8', '2', '1']);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [photoAdded, setPhotoAdded] = useState(true);
+  const [scalePhotoUri, setScalePhotoUri] = useState<string | null>(null);
+  const [photoLabel, setPhotoLabel] = useState('Scale_Reading_0815.jpg');
 
   // Material breakdowns
-  const [materials, setMaterials] = useState([
+  const [materials] = useState([
     {
       id: 'pet',
       name: 'PET Plastic Bottles',
@@ -73,6 +74,54 @@ export default function UpdateCollectionScreen(props: Props) {
     }
   };
 
+  // Capture or choose scale display photo
+  const pickScaleFromLibrary = async () => {
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsEditing: true,
+      quality: 0.75,
+    });
+    if (!result.canceled && result.assets[0]) {
+      const asset = result.assets[0];
+      setScalePhotoUri(asset.uri);
+      setPhotoLabel(asset.fileName || `Scale_${Date.now()}.jpg`);
+    }
+  };
+
+  const takeScaleCameraPhoto = async () => {
+    const perm = await ImagePicker.requestCameraPermissionsAsync();
+    if (!perm.granted) {
+      Alert.alert('Camera Permission', 'Camera access is needed to snap the scale display.');
+      return;
+    }
+    const result = await ImagePicker.launchCameraAsync({
+      allowsEditing: true,
+      quality: 0.75,
+    });
+    if (!result.canceled && result.assets[0]) {
+      const asset = result.assets[0];
+      setScalePhotoUri(asset.uri);
+      setPhotoLabel(asset.fileName || `Scale_Cam_${Date.now()}.jpg`);
+    }
+  };
+
+  const handleCaptureScalePhoto = () => {
+    if (Platform.OS === 'web') {
+      void pickScaleFromLibrary();
+      return;
+    }
+    Alert.alert('Scale Proof Photo', 'Choose capture source', [
+      { text: 'Take Camera Photo', onPress: () => void takeScaleCameraPhoto() },
+      { text: 'Choose from Gallery', onPress: () => void pickScaleFromLibrary() },
+      { text: 'Cancel', style: 'cancel' },
+    ]);
+  };
+
+  const handlePinDigitChange = (index: number, value: string) => {
+    const clean = value.replace(/[^0-9]/g, '').slice(-1);
+    setPinDigits((prev) => prev.map((d, i) => (i === index ? clean : d)));
+  };
+
   // Handle Confirm Weigh & Mark Picked Up
   const handleConfirmWeighed = async () => {
     try {
@@ -86,7 +135,7 @@ export default function UpdateCollectionScreen(props: Props) {
             handshakePin: pinStr,
             actualWeight: currentWeight,
             materials: materials.map((m) => ({ name: m.name, weight: m.weight, sub: m.sub })),
-            scalePhotoUrl: 'Scale_Reading_0815.jpg',
+            scalePhotoUrl: scalePhotoUri || photoLabel,
           })
           .catch(() => null);
       }
@@ -304,29 +353,38 @@ export default function UpdateCollectionScreen(props: Props) {
           <Text style={styles.requiredTag}>Required *</Text>
         </View>
 
-        {/* Photo Thumbnail */}
+        {/* Photo Thumbnail / Captured Image */}
         <View style={styles.photoContainer}>
-          <View style={styles.photoMock}>
-            <View style={styles.photoHeaderOverlay}>
-              <Ionicons name="camera" size={14} color="#FFFFFF" />
-              <Text style={styles.photoOverlayText}>Scale_Reading_0815.jpg</Text>
+          {scalePhotoUri ? (
+            <View style={styles.capturedWrap}>
+              <Image source={{ uri: scalePhotoUri }} style={styles.capturedScaleImage} resizeMode="cover" />
+              <View style={[styles.photoHeaderOverlay, styles.capturedOverlayBadge]}>
+                <Ionicons name="checkmark-circle" size={14} color="#34D399" />
+                <Text style={styles.photoOverlayText}>{photoLabel}</Text>
+              </View>
             </View>
-            <View style={styles.photoCenterDisplay}>
-              <Text style={styles.photoScaleDigits}>08.15 kg</Text>
-              <Text style={styles.photoScaleSub}>ECOSCALE DIGITAL READOUT</Text>
+          ) : (
+            <View style={styles.photoMock}>
+              <View style={styles.photoHeaderOverlay}>
+                <Ionicons name="camera" size={14} color="#FFFFFF" />
+                <Text style={styles.photoOverlayText}>{photoLabel}</Text>
+              </View>
+              <View style={styles.photoCenterDisplay}>
+                <Text style={styles.photoScaleDigits}>{currentWeight.toFixed(2)} kg</Text>
+                <Text style={styles.photoScaleSub}>ECOSCALE DIGITAL READOUT</Text>
+              </View>
             </View>
-          </View>
+          )}
         </View>
 
         <TouchableOpacity
           style={styles.retakeBtn}
-          onPress={() => {
-            Alert.alert('Camera', 'Scale display photo re-captured.');
-            setPhotoAdded(true);
-          }}
+          onPress={handleCaptureScalePhoto}
         >
           <Ionicons name="camera-reverse-outline" size={16} color="#059669" />
-          <Text style={styles.retakeBtnText}>Retake or Add Scale Photo</Text>
+          <Text style={styles.retakeBtnText}>
+            {scalePhotoUri ? 'Retake Scale Photo' : 'Retake or Add Scale Photo'}
+          </Text>
         </TouchableOpacity>
       </View>
 
@@ -337,23 +395,23 @@ export default function UpdateCollectionScreen(props: Props) {
             <Text style={styles.handshakeTitle}>Generator Verification Hand-off</Text>
             <Text style={styles.generatorName}>Household Citizen: Sarah Chen</Text>
           </View>
-          <TouchableOpacity
-            style={styles.scanQrBtn}
-            onPress={() => Alert.alert('Scan QR', 'Opening camera to scan citizen hand-off QR code...')}
-          >
-            <Ionicons name="qr-code-outline" size={16} color="#FFFFFF" />
-            <Text style={styles.scanQrBtnText}>Scan QR</Text>
-          </TouchableOpacity>
         </View>
 
         {/* 4-digit PIN Handshake */}
         <View style={styles.pinSection}>
-          <Text style={styles.pinLabel}>Generator Handshake PIN</Text>
+          <Text style={styles.pinLabel}>Generator Handshake PIN (Tap digit to edit)</Text>
           <View style={styles.pinBoxesRow}>
             {pinDigits.map((d, index) => (
-              <View key={index} style={styles.pinBox}>
-                <Text style={styles.pinDigitText}>{d}</Text>
-              </View>
+              <TextInput
+                key={index}
+                value={d}
+                onChangeText={(val) => handlePinDigitChange(index, val)}
+                keyboardType="number-pad"
+                maxLength={1}
+                selectTextOnFocus
+                style={[styles.pinBox, styles.pinDigitText]}
+                accessibilityLabel={`Handshake PIN digit ${index + 1}`}
+              />
             ))}
           </View>
         </View>
@@ -910,20 +968,6 @@ const styles = StyleSheet.create({
     color: '#64748B',
     marginTop: 2,
   },
-  scanQrBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#059669',
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 10,
-    gap: 6,
-  },
-  scanQrBtnText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#FFFFFF',
-  },
   pinSection: {
     alignItems: 'center',
     paddingVertical: 6,
@@ -945,13 +989,26 @@ const styles = StyleSheet.create({
     backgroundColor: '#F1F5F9',
     borderWidth: 1.5,
     borderColor: '#CBD5E1',
-    alignItems: 'center',
-    justifyContent: 'center',
+    textAlign: 'center',
   },
   pinDigitText: {
     fontSize: 20,
     fontWeight: '900',
     color: '#0F172A',
+  },
+  capturedWrap: {
+    height: 140,
+    position: 'relative',
+    backgroundColor: '#0F172A',
+  },
+  capturedScaleImage: {
+    width: '100%',
+    height: '100%',
+  },
+  capturedOverlayBadge: {
+    position: 'absolute',
+    top: 10,
+    left: 10,
   },
 
   /* Destination Card */
