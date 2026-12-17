@@ -399,7 +399,7 @@ export class AdminService {
       pool.query(`
         SELECT
           v.id, v.requested_role, v.organization_name, v.registration_no,
-          v.document_url, v.status, v.created_at,
+          v.document_url, v.evidence_version, v.status, v.created_at,
           u.id AS user_id, u.name AS user_name, u.email AS user_email, u.phone AS user_phone,
           cp.vehicle_type, cp.vehicle_capacity
         FROM verification_requests v
@@ -514,7 +514,10 @@ export class AdminService {
       status: row.status,
       createdAt: row.created_at,
       documentUrl: row.document_url,
-      documents: ['Registration / ID', 'Operational Permit'],
+      registrationNo: row.registration_no,
+      evidenceVersion: row.evidence_version,
+      organization: row.organization_name,
+      documents: row.evidence_version || row.document_url ? ['Supporting document attached'] : [],
     }));
 
     const centersStats = centersRes.rows[0] || { total_profiles: 0, nearing_capacity: 0 };

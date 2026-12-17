@@ -1,3 +1,4 @@
+import type { DocumentPickerAsset } from 'expo-document-picker';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import React, { useEffect, useRef, useState } from 'react';
 import {
@@ -99,10 +100,7 @@ function PasswordStrength({ password }: { password: string }) {
         {Array.from({ length: 5 }, (_, index) => (
           <View
             key={index}
-            style={[
-              styles.strengthBar,
-              index < score && { backgroundColor: tone },
-            ]}
+            style={[styles.strengthBar, index < score && { backgroundColor: tone }]}
           />
         ))}
       </View>
@@ -166,6 +164,28 @@ export default function RegisterScreen({ navigation, route }: Props) {
     return () => subscription.remove();
   }, [step]);
 
+  const [files, setFiles] = useState<DocumentPickerAsset[]>([]);
+  const [permit, setPermit] = useState('');
+  const [uploadError, setUploadError] = useState('');
+  async function choose() {
+    setUploadError('');
+    try {
+      const picker = await import('expo-document-picker');
+      const result = await picker.getDocumentAsync({
+        type: ['image/jpeg', 'image/png', 'application/pdf'],
+        multiple: true,
+        copyToCacheDirectory: true,
+      });
+      if (result.canceled) return;
+      if (result.assets.length > 3 || result.assets.some((f) => (f.size ?? 0) > 5242880)) {
+        setUploadError('Select up to three files, each 5 MB or smaller.');
+        return;
+      }
+      setFiles(result.assets);
+    } catch {
+      setUploadError('Could not open the file picker.');
+    }
+  }
   const nextStep = async () => {
     const fields =
       step === 0
@@ -176,21 +196,42 @@ export default function RegisterScreen({ navigation, route }: Props) {
             ? ['organizationName']
             : [];
     const valid = fields.length === 0 || (await trigger(fields as (keyof RegisterForm)[]));
+    if (step === 2 && requiresOrg && (!permit.trim() || !files.length)) {
+      setUploadError('Enter the number on your permit and attach your documents.');
+      return;
+    }
     if (valid) setStep((current) => Math.min(current + 1, STEPS.length - 1));
   };
 
   const onSubmit = async (data: RegisterForm) => {
     try {
+      if (requiresOrg && (!files.length || !permit.trim())) {
+        setStep(2);
+        setUploadError('Enter your permit number and choose documents.');
+        return;
+      }
       await signUp({
         name: data.name,
         email: data.email,
         password: data.password,
         role: data.role,
+        ...(requiresOrg ? { permitNumber: permit.trim(), documents: files } : {}),
         phone: data.phone || undefined,
         organizationName: requiresOrg ? data.organizationName || undefined : undefined,
       });
     } catch (error: unknown) {
       const code = axios.isAxiosError(error) ? error.response?.data?.code : undefined;
+      if (
+        requiresOrg &&
+        axios.isAxiosError(error) &&
+        (code === 'DOCUMENTS_REQUIRED' ||
+          error.response?.status === 400 ||
+          error.response?.status === 413)
+      ) {
+        setUploadError(error.response?.data?.message || 'Check the permit and documents.');
+        setStep(2);
+        return;
+      }
       const field = code === 'PHONE_EXISTS' ? 'phone' : 'email';
       setError(field, { message: mapApiError(error, 'Registration failed. Please try again.') });
       setStep(1);
@@ -256,12 +297,7 @@ export default function RegisterScreen({ navigation, route }: Props) {
                   </Text>
                 </View>
                 {index < STEPS.length - 1 && (
-                  <View
-                    style={[
-                      styles.stepLine,
-                      index < step && styles.stepLineActive,
-                    ]}
-                  />
+                  <View style={[styles.stepLine, index < step && styles.stepLineActive]} />
                 )}
               </React.Fragment>
             );
@@ -292,17 +328,11 @@ export default function RegisterScreen({ navigation, route }: Props) {
                         accessibilityLabel={role.label}
                         accessibilityState={{ checked: isSelected }}
                         onPress={() => onChange(role.id)}
-                        style={[
-                          styles.roleCard,
-                          isSelected && styles.roleCardActive,
-                        ]}
+                        style={[styles.roleCard, isSelected && styles.roleCardActive]}
                       >
                         {/* Icon circle */}
                         <View
-                          style={[
-                            styles.roleIconCircle,
-                            isSelected && styles.roleIconCircleActive,
-                          ]}
+                          style={[styles.roleIconCircle, isSelected && styles.roleIconCircleActive]}
                         >
                           <Ionicons
                             name={role.iconName}
@@ -314,12 +344,7 @@ export default function RegisterScreen({ navigation, route }: Props) {
                         {/* Text info */}
                         <View style={styles.roleInfo}>
                           <View style={styles.roleTitleRow}>
-                            <Text
-                              style={[
-                                styles.roleLabel,
-                                isSelected && styles.roleLabelActive,
-                              ]}
-                            >
+                            <Text style={[styles.roleLabel, isSelected && styles.roleLabelActive]}>
                               {role.label}
                             </Text>
                             {role.badge && (
@@ -332,15 +357,8 @@ export default function RegisterScreen({ navigation, route }: Props) {
                         </View>
 
                         {/* Radio selection circle */}
-                        <View
-                          style={[
-                            styles.radio,
-                            isSelected && styles.radioActive,
-                          ]}
-                        >
-                          {isSelected && (
-                            <Ionicons name="checkmark" size={13} color="#FFFFFF" />
-                          )}
+                        <View style={[styles.radio, isSelected && styles.radioActive]}>
+                          {isSelected && <Ionicons name="checkmark" size={13} color="#FFFFFF" />}
                         </View>
                       </Pressable>
                     );
@@ -362,7 +380,12 @@ export default function RegisterScreen({ navigation, route }: Props) {
                 name="name"
                 render={({ field: { onChange, onBlur, value } }) => (
                   <View style={[styles.inputBox, errors.name && styles.inputBoxError]}>
-                    <Ionicons name="person-outline" size={19} color="#9CA3AF" style={styles.inputLeadingIcon} />
+                    <Ionicons
+                      name="person-outline"
+                      size={19}
+                      color="#9CA3AF"
+                      style={styles.inputLeadingIcon}
+                    />
                     <TextInput
                       value={value}
                       onChangeText={onChange}
@@ -397,7 +420,12 @@ export default function RegisterScreen({ navigation, route }: Props) {
                 name="email"
                 render={({ field: { onChange, onBlur, value } }) => (
                   <View style={[styles.inputBox, errors.email && styles.inputBoxError]}>
-                    <Ionicons name="mail-outline" size={19} color="#9CA3AF" style={styles.inputLeadingIcon} />
+                    <Ionicons
+                      name="mail-outline"
+                      size={19}
+                      color="#9CA3AF"
+                      style={styles.inputLeadingIcon}
+                    />
                     <TextInput
                       ref={emailRef}
                       value={value}
@@ -413,7 +441,10 @@ export default function RegisterScreen({ navigation, route }: Props) {
                       returnKeyType="next"
                       accessibilityLabel="Email address"
                       accessibilityHint={
-                        ['Email address', errors.email?.message || (emailIsValid ? 'Valid' : undefined)]
+                        [
+                          'Email address',
+                          errors.email?.message || (emailIsValid ? 'Valid' : undefined),
+                        ]
                           .filter(Boolean)
                           .join('. ') || undefined
                       }
@@ -437,7 +468,12 @@ export default function RegisterScreen({ navigation, route }: Props) {
                 name="phone"
                 render={({ field: { onChange, onBlur, value } }) => (
                   <View style={[styles.inputBox, errors.phone && styles.inputBoxError]}>
-                    <Ionicons name="call-outline" size={19} color="#9CA3AF" style={styles.inputLeadingIcon} />
+                    <Ionicons
+                      name="call-outline"
+                      size={19}
+                      color="#9CA3AF"
+                      style={styles.inputLeadingIcon}
+                    />
                     <TextInput
                       ref={phoneRef}
                       value={value}
@@ -468,7 +504,12 @@ export default function RegisterScreen({ navigation, route }: Props) {
                 name="password"
                 render={({ field: { onChange, onBlur, value } }) => (
                   <View style={[styles.inputBox, errors.password && styles.inputBoxError]}>
-                    <Ionicons name="lock-closed-outline" size={19} color="#9CA3AF" style={styles.inputLeadingIcon} />
+                    <Ionicons
+                      name="lock-closed-outline"
+                      size={19}
+                      color="#9CA3AF"
+                      style={styles.inputLeadingIcon}
+                    />
                     <TextInput
                       ref={passwordRef}
                       value={value}
@@ -514,7 +555,12 @@ export default function RegisterScreen({ navigation, route }: Props) {
                 name="confirmPassword"
                 render={({ field: { onChange, onBlur, value } }) => (
                   <View style={[styles.inputBox, errors.confirmPassword && styles.inputBoxError]}>
-                    <Ionicons name="lock-closed-outline" size={19} color="#9CA3AF" style={styles.inputLeadingIcon} />
+                    <Ionicons
+                      name="lock-closed-outline"
+                      size={19}
+                      color="#9CA3AF"
+                      style={styles.inputLeadingIcon}
+                    />
                     <TextInput
                       ref={confirmPasswordRef}
                       value={value}
@@ -563,7 +609,8 @@ export default function RegisterScreen({ navigation, route }: Props) {
                   <View style={{ flex: 1 }}>
                     <Text style={styles.partnerInfoTitle}>Commercial Partner Verification</Text>
                     <Text style={styles.partnerInfoSubtitle}>
-                      Official registration ensures your facility or fleet is verified on the Sri Lankan circular ledger.
+                      Attach your registration certificate or operating permit. EcoNexus assigns
+                      your registration number when you sign up.
                     </Text>
                   </View>
                 </View>
@@ -573,8 +620,15 @@ export default function RegisterScreen({ navigation, route }: Props) {
                   control={control}
                   name="organizationName"
                   render={({ field: { onChange, onBlur, value } }) => (
-                    <View style={[styles.inputBox, errors.organizationName && styles.inputBoxError]}>
-                      <Ionicons name="business-outline" size={19} color="#9CA3AF" style={styles.inputLeadingIcon} />
+                    <View
+                      style={[styles.inputBox, errors.organizationName && styles.inputBoxError]}
+                    >
+                      <Ionicons
+                        name="business-outline"
+                        size={19}
+                        color="#9CA3AF"
+                        style={styles.inputLeadingIcon}
+                      />
                       <TextInput
                         ref={organizationRef}
                         value={value}
@@ -593,6 +647,61 @@ export default function RegisterScreen({ navigation, route }: Props) {
                 />
                 {errors.organizationName && (
                   <Text style={styles.errorText}>{errors.organizationName.message}</Text>
+                )}
+                <Text style={[styles.fieldLabel, { marginTop: 12 }]}>
+                  Official permit or certificate number
+                </Text>
+                <View style={styles.inputBox}>
+                  <Ionicons
+                    name="card-outline"
+                    size={19}
+                    color="#64748B"
+                    style={styles.inputLeadingIcon}
+                  />
+                  <TextInput
+                    style={styles.textInput}
+                    value={permit}
+                    onChangeText={(v) => {
+                      setPermit(v);
+                      setUploadError('');
+                    }}
+                    maxLength={100}
+                    placeholder="Number on your document"
+                    autoCorrect={false}
+                    accessibilityLabel="Permit number"
+                  />
+                </View>
+                <Text style={[styles.fieldLabel, { marginTop: 16 }]}>Supporting documents</Text>
+                <Text style={styles.cardBody}>
+                  Select up to 3 PDF, JPG or PNG files, 5 MB each.
+                </Text>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={choose}
+                  style={{
+                    marginVertical: 12,
+                    padding: 16,
+                    backgroundColor: '#ECFDF5',
+                    borderRadius: 14,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 10,
+                  }}
+                >
+                  <Ionicons name="cloud-upload-outline" size={23} color="#047857" />
+                  <Text style={{ color: '#047857', fontWeight: '700' }}>
+                    {files.length ? 'Change documents' : 'Choose documents'}
+                  </Text>
+                </Pressable>
+                {files.map((file, i) => (
+                  <Text key={i} numberOfLines={1} style={styles.cardBody}>
+                    {file.name}
+                  </Text>
+                ))}
+                {!!uploadError && (
+                  <Text accessibilityRole="alert" style={styles.errorText}>
+                    {uploadError}
+                  </Text>
                 )}
               </View>
             ) : (
@@ -655,9 +764,21 @@ export default function RegisterScreen({ navigation, route }: Props) {
                 )}
 
                 {requiresOrg && (
-                  <View style={styles.reviewItem}>
-                    <Text style={styles.reviewKey}>Organization:</Text>
-                    <Text style={styles.reviewVal}>{watch('organizationName')}</Text>
+                  <View style={{ gap: 6 }}>
+                    <View style={styles.reviewItem}>
+                      <Text style={styles.reviewKey}>Organization:</Text>
+                      <Text style={styles.reviewVal}>{watch('organizationName')}</Text>
+                    </View>
+                    <View style={styles.reviewItem}>
+                      <Text style={styles.reviewKey}>Permit or certificate:</Text>
+                      <Text style={styles.reviewVal}>{permit.trim()}</Text>
+                    </View>
+                    <Text style={styles.fieldLabel}>Supporting documents</Text>
+                    {files.map((file, i) => (
+                      <Text key={i} numberOfLines={1} style={styles.reviewVal}>
+                        {file.name}
+                      </Text>
+                    ))}
                   </View>
                 )}
               </View>

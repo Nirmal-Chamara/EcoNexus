@@ -64,6 +64,7 @@ export interface GetVerificationsResponse {
 }
 
 export interface ProcessVerificationInput {
+  evidence_version?: string;
   status: 'APPROVED' | 'REJECTED';
   review_note?: string;
 }
@@ -101,6 +102,9 @@ export interface PriorityVerificationItem {
   createdAt: string;
   documentUrl?: string;
   documents?: string[];
+  evidenceVersion?: string | null;
+  registrationNo?: string | null;
+  organization?: string | null;
 }
 
 export interface MaterialVolumeFlowItem {
@@ -332,8 +336,8 @@ export const adminService = {
   async processVerification(
     verificationId: string,
     input: ProcessVerificationInput
-  ): Promise<{ message: string }> {
-    const response = await apiClient.patch<{ message: string }>(
+  ): Promise<{ message: string; member_no?: string }> {
+    const response = await apiClient.patch<{ message: string; member_no?: string }>(
       `/admin/verifications/${verificationId}/process`,
       input
     );

@@ -142,6 +142,7 @@ export default function ProfileScreen() {
 
             <View style={styles.profileTextCol}>
               <Text style={styles.userName}>{displayName}</Text>
+            {!!user?.member_no && <Text selectable style={styles.menuItemSubtitle}>EcoNexus ID: {user.member_no}</Text>}
               <Text style={{ fontSize: 12, color: '#64748B', marginBottom: 6 }}>{displayEmail}</Text>
               <View style={[styles.levelBadge, { backgroundColor: '#DCFCE7' }]}>
                 <Ionicons name="shield" size={12} color="#047857" style={{ marginRight: 4 }} />
@@ -384,6 +385,7 @@ export default function ProfileScreen() {
 
           <View style={styles.profileTextCol}>
             <Text style={styles.userName}>{displayName}</Text>
+            {!!user?.member_no && <Text selectable style={styles.menuItemSubtitle}>EcoNexus ID: {user.member_no}</Text>}
             <View style={styles.memberSinceRow}>
               <Ionicons name="calendar-outline" size={12} color="#6B7280" style={{ marginRight: 4 }} />
               <Text style={styles.memberSinceText}>Member since Jan 2024</Text>

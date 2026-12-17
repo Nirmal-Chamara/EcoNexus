@@ -1,3 +1,4 @@
+import evidenceRoutes from './evidence.routes';
 import communityRoutes from './community.routes';
 import { Router } from 'express';
 import { pool } from '../config/database';
@@ -30,6 +31,7 @@ router.get('/health', async (_req, res) => {
   }
 });
 
+router.use('/verification', evidenceRoutes);
 router.use('/community', communityRoutes);
 router.use('/auth', authRoutes);
 router.use('/waste', wasteRoutes);

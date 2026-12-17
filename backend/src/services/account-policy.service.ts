@@ -90,6 +90,7 @@ function requireCompleteApplication(application: {
   organization_name?: string;
   registration_no?: string;
   document_url?: string;
+  evidence_version?: string;
 }) {
   let documentIsHttps = false;
   try {
@@ -101,7 +102,7 @@ function requireCompleteApplication(application: {
   if (
     !application.organization_name?.trim() ||
     !application.registration_no?.trim() ||
-    !documentIsHttps
+    (!documentIsHttps && !application.evidence_version)
   ) {
     throw new AppError(
       409,
@@ -220,7 +221,8 @@ export class AccountPolicyService {
     actorId: string,
     id: string,
     status: 'APPROVED' | 'REJECTED',
-    note?: string
+    note?: string,
+    evidenceVersion?: string
   ) {
     if (!['APPROVED', 'REJECTED'].includes(status))
       throw new AppError(400, 'Invalid review decision', 'VALIDATION_ERROR');
@@ -261,7 +263,16 @@ export class AccountPolicyService {
           'INVALID_STATUS_TRANSITION'
         );
       }
-      if (status === 'APPROVED') requireCompleteApplication(application);
+      if (application.evidence_version && application.evidence_version !== evidenceVersion) {
+        throw new AppError(409, 'Documents changed. Reopen the application to review them.', 'EVIDENCE_CHANGED');
+      }
+      if (status === 'APPROVED') {
+        requireCompleteApplication(application);
+        if (application.evidence_version) {
+          const files = await client.query('SELECT 1 FROM verification_files WHERE verification_id=$1 LIMIT 1', [id]);
+          if (!files.rowCount) throw new AppError(409, 'Supporting document missing.', 'APPLICATION_INCOMPLETE');
+        }
+      }
       if (status === 'APPROVED' && !target.email_verified_at && !env.DEV_SKIP_EMAIL_VERIFICATION)
         throw new AppError(
           409,
@@ -293,11 +304,16 @@ export class AccountPolicyService {
           target.id,
           {
             verification_id: id,
+            evidence_version: application.evidence_version,
             requested_role: target.role,
             note: note?.trim() || null,
           },
         ]
       );
+      if (status === 'APPROVED') {
+        const issued = await client.query('SELECT member_no FROM users WHERE id=$1', [target.id]);
+        return issued.rows[0]?.member_no;
+      }
     });
   }
 

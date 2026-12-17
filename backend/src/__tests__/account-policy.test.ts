@@ -20,7 +20,9 @@ let application: {
   organization_name?: string;
   registration_no?: string;
   document_url?: string;
+  evidence_version?: string;
 };
+let hasFile: boolean;
 let adminCount: number;
 let query: jest.Mock;
 let release: jest.Mock;
@@ -38,10 +40,15 @@ beforeEach(() => {
     registration_no: 'REG123',
     document_url: 'https://private.example.test/document',
   };
+  hasFile = true;
   adminCount = 2;
   query = jest.fn(async (sql: string, values?: unknown[]) => {
     if (sql.startsWith('SELECT id, role, status'))
       return { rows: [values?.[0] === actorId ? actor : target] };
+    if (sql.startsWith('SELECT 1 FROM verification_files'))
+      return { rowCount: hasFile ? 1 : 0 };
+    if (sql.startsWith('SELECT member_no'))
+      return { rows: [{ member_no: 'COL-000001' }] };
     if (sql.startsWith('SELECT COUNT'))
       return { rows: [{ count: adminCount }] };
     if (sql.startsWith('SELECT user_id'))
@@ -306,4 +313,29 @@ it('rolls back state changes and session revocation if audit insertion fails', a
   expect(query).not.toHaveBeenCalledWith('COMMIT');
   expect(query).toHaveBeenLastCalledWith('ROLLBACK');
   expect(release).toHaveBeenCalledTimes(1);
+});
+
+describe('private verification documents', () => {
+  beforeEach(() => {
+    application.document_url = undefined;
+    application.evidence_version = 'current';
+  });
+
+  const approve = (version: string) =>
+    AccountPolicyService.processVerification(actorId, application.id, 'APPROVED', undefined, version);
+
+  it('returns the issued number after approval', async () => {
+    await expect(approve('current')).resolves.toBe('COL-000001');
+  });
+
+  it('requires review again after replacement', async () => {
+    await expect(approve('old')).rejects.toMatchObject({ code: 'EVIDENCE_CHANGED' });
+    noWrites();
+  });
+
+  it('blocks approval if the files are missing', async () => {
+    hasFile = false;
+    await expect(approve('current')).rejects.toMatchObject({ code: 'APPLICATION_INCOMPLETE' });
+    noWrites();
+  });
 });

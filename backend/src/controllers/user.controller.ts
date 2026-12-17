@@ -55,6 +55,7 @@ export class UserController {
       const result = await pool.query(
         `SELECT
            u.id,
+           u.member_no,
            u.name,
            u.email,
            u.phone,
@@ -131,7 +132,7 @@ export class UserController {
         UPDATE users
         SET ${fields.join(', ')}
         WHERE id = $${idx}
-        RETURNING id, name, email, phone, role, status, created_at, updated_at, (email_verified_at IS NOT NULL) AS "emailVerified"
+        RETURNING id, name, email, phone, role, status, member_no, created_at, updated_at, (email_verified_at IS NOT NULL) AS "emailVerified"
       `;
 
       const result = await pool.query(query, values);

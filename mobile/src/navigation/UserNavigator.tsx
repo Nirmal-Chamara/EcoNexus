@@ -11,8 +11,7 @@ import type { WasteStackParamList } from './WasteNavigator';
 import WasteNavigator from './WasteNavigator';
 import PickupTrackingScreen from '../screens/user/PickupTrackingScreen';
 import ProfileStackNavigator from './ProfileStackNavigator';
-import { TabIcon } from './tabBar';
-
+import { TabIcon, themedTabs } from './tabBar';
 
 export type UserTabParamList = {
   Dashboard: undefined;
@@ -49,10 +48,10 @@ export default function UserNavigator() {
     <Tab.Navigator
       screenOptions={{
         headerShown: false,
-        tabBarStyle: styles.tabBar,
+        tabBarStyle: themedTabs.tabBar,
         tabBarActiveTintColor: '#059669',
         tabBarInactiveTintColor: '#6B7280',
-        tabBarLabelStyle: styles.tabBarLabel,
+        tabBarLabelStyle: themedTabs.tabBarLabel,
         tabBarHideOnKeyboard: true,
       }}
     >
@@ -63,7 +62,12 @@ export default function UserNavigator() {
         options={{
           tabBarLabel: 'Home',
           tabBarIcon: ({ focused, color, size }) => (
-            <TabIcon icon={focused ? 'home' : 'home-outline'} focused={focused} color={color} size={size} />
+            <TabIcon
+              icon={focused ? 'home' : 'home-outline'}
+              focused={focused}
+              color={color}
+              size={size}
+            />
           ),
         }}
       />
@@ -75,7 +79,12 @@ export default function UserNavigator() {
         options={{
           tabBarLabel: 'Explore',
           tabBarIcon: ({ focused, color, size }) => (
-            <TabIcon icon={focused ? 'map' : 'map-outline'} focused={focused} color={color} size={size} />
+            <TabIcon
+              icon={focused ? 'map' : 'map-outline'}
+              focused={focused}
+              color={color}
+              size={size}
+            />
           ),
         }}
       />
@@ -103,7 +112,12 @@ export default function UserNavigator() {
         options={{
           tabBarLabel: 'Activity',
           tabBarIcon: ({ focused, color, size }) => (
-            <TabIcon icon={focused ? 'receipt' : 'receipt-outline'} focused={focused} color={color} size={size} />
+            <TabIcon
+              icon={focused ? 'receipt' : 'receipt-outline'}
+              focused={focused}
+              color={color}
+              size={size}
+            />
           ),
         }}
       />
@@ -115,7 +129,12 @@ export default function UserNavigator() {
         options={{
           tabBarLabel: 'Profile',
           tabBarIcon: ({ focused, color, size }) => (
-            <TabIcon icon={focused ? 'person' : 'person-outline'} focused={focused} color={color} size={size} />
+            <TabIcon
+              icon={focused ? 'person' : 'person-outline'}
+              focused={focused}
+              color={color}
+              size={size}
+            />
           ),
         }}
       />
@@ -133,24 +152,6 @@ export default function UserNavigator() {
 }
 
 const styles = StyleSheet.create({
-  tabBar: {
-    backgroundColor: '#FFFFFF',
-    borderTopColor: '#E5E7EB',
-    borderTopWidth: 1,
-    height: 68,
-    paddingTop: 6,
-    paddingBottom: 8,
-    elevation: 8,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: -2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 4,
-  },
-  tabBarLabel: {
-    fontSize: 11,
-    fontWeight: '600',
-    marginTop: 2,
-  },
   centerButtonContainer: {
     top: -14,
     justifyContent: 'center',

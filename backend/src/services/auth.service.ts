@@ -1,3 +1,4 @@
+import { documentType } from '../middleware/registration-files';
 import { pool } from '../config/database';
 import { env } from '../config/env';
 import {
@@ -31,6 +32,7 @@ export interface AuthSessionResponse {
     role: UserRole;
     status: AccountStatus;
     emailVerified: boolean;
+    member_no?: string | null;
   };
   accessToken: string;
   refreshToken: string;
@@ -40,7 +42,10 @@ export class AuthService {
   /**
    * Transactional user registration
    */
-  static async register(input: RegisterInput): Promise<AuthSessionResponse> {
+  static async register(
+    input: RegisterInput,
+    files: Express.Multer.File[] = []
+  ): Promise<AuthSessionResponse> {
     if (!publicEnrollmentRoleSchema.safeParse(input.role).success) {
       throw new AppError(
         400,
@@ -48,6 +53,25 @@ export class AuthService {
         'INVALID_ENROLLMENT_ROLE'
       );
     }
+    if (
+      input.role !== 'USER' &&
+      (!input.permitNumber?.trim() || !files.length || files.length > 3)
+    ) {
+      throw new AppError(
+        400,
+        'Include your official permit number and supporting documents.',
+        'DOCUMENTS_REQUIRED'
+      );
+    }
+    if (input.role === 'USER' && files.length)
+      throw new AppError(
+        400,
+        'Household registration does not accept documents.'
+      );
+    const documents = files.map((file) => ({
+      mime: documentType(file.buffer),
+      bytes: file.buffer,
+    }));
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
@@ -72,7 +96,7 @@ export class AuthService {
       const userRes = await client.query(
         `INSERT INTO users (name, email, password_hash, phone, role, status, email_verified_at)
          VALUES ($1, $2, $3, $4, $5, $6, CASE WHEN $7::boolean THEN NOW() ELSE NULL END)
-         RETURNING id, name, email, role, status, token_version, email_verified_at`,
+         RETURNING id, name, email, role, status, token_version, member_no, email_verified_at`,
         [
           input.name,
           input.email.toLowerCase(),
@@ -87,11 +111,17 @@ export class AuthService {
       const user = userRes.rows[0];
 
       if (input.role === 'COLLECTOR' || input.role === 'RECYCLING_CENTER') {
-        await client.query(
-          `INSERT INTO verification_requests (user_id, requested_role, organization_name)
-           VALUES ($1, $2, $3)`,
-          [user.id, input.role, input.organizationName]
+        const request = await client.query(
+          `INSERT INTO verification_requests (user_id, requested_role, organization_name, registration_no, evidence_version)
+           VALUES ($1, $2, $3, $4, gen_random_uuid()) RETURNING id`,
+          [user.id, input.role, input.organizationName, input.permitNumber]
         );
+        for (const doc of documents) {
+          await client.query(
+            'INSERT INTO verification_files (verification_id, mime, content) VALUES ($1, $2, $3)',
+            [request.rows[0].id, doc.mime, doc.bytes]
+          );
+        }
       }
 
       if (!env.DEV_SKIP_EMAIL_VERIFICATION) {
@@ -122,6 +152,7 @@ export class AuthService {
       return {
         user: {
           id: user.id,
+          member_no: user.member_no,
           name: user.name,
           email: user.email,
           role: user.role,
@@ -134,11 +165,28 @@ export class AuthService {
       };
     } catch (err) {
       await client.query('ROLLBACK');
-      if (typeof err === 'object' && err !== null && 'code' in err && err.code === '23505' && 'constraint' in err) {
-        if (err.constraint === 'users_phone_key' || err.constraint === 'idx_users_phone_international')
-          throw new AppError(409, 'Phone number is already in use', 'PHONE_EXISTS');
+      if (
+        typeof err === 'object' &&
+        err !== null &&
+        'code' in err &&
+        err.code === '23505' &&
+        'constraint' in err
+      ) {
+        if (
+          err.constraint === 'users_phone_key' ||
+          err.constraint === 'idx_users_phone_international'
+        )
+          throw new AppError(
+            409,
+            'Phone number is already in use',
+            'PHONE_EXISTS'
+          );
         if (err.constraint === 'users_email_key')
-          throw new AppError(409, 'Email address already registered', 'EMAIL_EXISTS');
+          throw new AppError(
+            409,
+            'Email address already registered',
+            'EMAIL_EXISTS'
+          );
       }
       throw err;
     } finally {
@@ -154,7 +202,7 @@ export class AuthService {
     try {
       await client.query('BEGIN');
       const userRes = await client.query(
-        `SELECT id, name, email, password_hash, role, status, token_version, email_verified_at
+        `SELECT id, name, email, password_hash, role, status, token_version, member_no, email_verified_at
        FROM users WHERE email = $1 FOR UPDATE`,
         [input.email.toLowerCase()]
       );
@@ -210,6 +258,7 @@ export class AuthService {
       return {
         user: {
           id: user.id,
+          member_no: user.member_no,
           name: user.name,
           email: user.email,
           role: user.role,
@@ -421,7 +470,7 @@ export class AuthService {
       await client.query('BEGIN');
 
       const existingUserRes = await client.query(
-        `SELECT id, name, email, role, status, token_version, google_id, avatar_url, email_verified_at
+        `SELECT id, name, email, role, status, token_version, google_id, avatar_url, member_no, email_verified_at
          FROM users
          WHERE google_id = $1
          FOR UPDATE`,
@@ -466,13 +515,19 @@ export class AuthService {
           );
         }
         const role: UserRole = input.role || 'USER';
+        if (role !== 'USER')
+          throw new AppError(
+            400,
+            'Use partner registration to submit your documents.',
+            'DOCUMENTS_REQUIRED'
+          );
         const initialStatus: AccountStatus =
           role === 'USER' ? 'ACTIVE' : 'PENDING_VERIFICATION';
 
         const insertRes = await client.query(
           `INSERT INTO users (name, email, google_id, auth_provider, avatar_url, role, status, last_login_at, email_verified_at)
            VALUES ($1, $2, $3, 'google', $4, $5, $6, NOW(), CASE WHEN $7::boolean THEN NOW() ELSE NULL END)
-           RETURNING id, name, email, role, status, token_version, email_verified_at`,
+           RETURNING id, name, email, role, status, token_version, member_no, email_verified_at`,
           [
             payload.name,
             payload.email.toLowerCase(),
@@ -486,14 +541,6 @@ export class AuthService {
         user = insertRes.rows[0];
         if (!user.email_verified_at && !env.DEV_SKIP_EMAIL_VERIFICATION)
           await EmailChallengeService.enqueue(client, user, 'VERIFY_EMAIL');
-
-        if (role === 'COLLECTOR' || role === 'RECYCLING_CENTER') {
-          await client.query(
-            `INSERT INTO verification_requests (user_id, requested_role)
-             VALUES ($1, $2)`,
-            [user.id, role]
-          );
-        }
       }
 
       // Issue tokens
@@ -521,6 +568,7 @@ export class AuthService {
       return {
         user: {
           id: user.id,
+          member_no: user.member_no,
           name: user.name,
           email: user.email,
           role: user.role,
