@@ -25,6 +25,8 @@ router.post(
   PickupController.createRequest
 );
 
+router.get('/open', authorize('COLLECTOR', 'ADMIN'), PickupController.getOpen);
+
 // 2. Collector searches nearby open requests
 router.get(
   '/nearby',

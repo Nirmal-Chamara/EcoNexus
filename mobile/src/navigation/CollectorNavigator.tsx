@@ -1,3 +1,4 @@
+import { DispatchProvider } from '../screens/collector/Dispatch';
 import React from 'react';
 import { StyleSheet } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
@@ -10,7 +11,11 @@ import { TabIcon } from './tabBar';
 
 export type CollectorTabParamList = {
   Dashboard: undefined;
-  RequestsTab: undefined;
+  RequestsTab:
+    | import('@react-navigation/native').NavigatorScreenParams<
+        import('./CollectorStackNavigator').CollectorRequestsStackParamList
+      >
+    | undefined;
   HistoryTab: undefined;
   ServiceArea: undefined;
   ProfileTab: undefined;
@@ -21,68 +26,95 @@ const Tab = createBottomTabNavigator<CollectorTabParamList>();
 
 export default function CollectorNavigator() {
   return (
-    <Tab.Navigator
-      initialRouteName="Dashboard"
-      screenOptions={{
-        headerShown: false,
-        tabBarStyle: styles.tabBar,
-        tabBarActiveTintColor: '#059669',
-        tabBarInactiveTintColor: '#64748B',
-        tabBarLabelStyle: styles.tabBarLabel,
-        tabBarHideOnKeyboard: true,
-      }}
-    >
-      <Tab.Screen
-        name="Dashboard"
-        component={DashboardScreen}
-        options={{
-          tabBarLabel: 'Home',
-          tabBarIcon: ({ focused, color, size }) => (
-            <TabIcon icon={focused ? 'home' : 'home-outline'} focused={focused} color={color} size={size} />
-          ),
+    <DispatchProvider>
+      <Tab.Navigator
+        initialRouteName="Dashboard"
+        screenOptions={{
+          headerShown: false,
+          tabBarStyle: styles.tabBar,
+          tabBarActiveTintColor: '#059669',
+          tabBarInactiveTintColor: '#64748B',
+          tabBarLabelStyle: styles.tabBarLabel,
+          tabBarHideOnKeyboard: true,
         }}
-      />
-      <Tab.Screen
-        name="RequestsTab"
-        component={RequestsStackNavigator}
-        options={{
-          tabBarLabel: 'Collect',
-          tabBarIcon: ({ focused, color, size }) => (
-            <TabIcon icon={focused ? 'car' : 'car-outline'} focused={focused} color={color} size={size} />
-          ),
-        }}
-      />
-      <Tab.Screen
-        name="HistoryTab"
-        component={CollectionHistoryScreen}
-        options={{
-          tabBarLabel: 'History',
-          tabBarIcon: ({ focused, color, size }) => (
-            <TabIcon icon={focused ? 'time' : 'time-outline'} focused={focused} color={color} size={size} />
-          ),
-        }}
-      />
-      <Tab.Screen
-        name="ServiceArea"
-        component={ServiceAreaScreen}
-        options={{
-          tabBarLabel: 'Map',
-          tabBarIcon: ({ focused, color, size }) => (
-            <TabIcon icon={focused ? 'map' : 'map-outline'} focused={focused} color={color} size={size} />
-          ),
-        }}
-      />
-      <Tab.Screen
-        name="ProfileTab"
-        component={ProfileStackNavigator}
-        options={{
-          tabBarLabel: 'Hub',
-          tabBarIcon: ({ focused, color, size }) => (
-            <TabIcon icon={focused ? 'business' : 'business-outline'} focused={focused} color={color} size={size} />
-          ),
-        }}
-      />
-    </Tab.Navigator>
+      >
+        <Tab.Screen
+          name="Dashboard"
+          component={DashboardScreen}
+          options={{
+            tabBarLabel: 'Home',
+            tabBarIcon: ({ focused, color, size }) => (
+              <TabIcon
+                icon={focused ? 'home' : 'home-outline'}
+                focused={focused}
+                color={color}
+                size={size}
+              />
+            ),
+          }}
+        />
+        <Tab.Screen
+          name="RequestsTab"
+          component={RequestsStackNavigator}
+          options={{
+            tabBarLabel: 'Collect',
+            tabBarIcon: ({ focused, color, size }) => (
+              <TabIcon
+                icon={focused ? 'car' : 'car-outline'}
+                focused={focused}
+                color={color}
+                size={size}
+              />
+            ),
+          }}
+        />
+        <Tab.Screen
+          name="HistoryTab"
+          component={CollectionHistoryScreen}
+          options={{
+            tabBarLabel: 'History',
+            tabBarIcon: ({ focused, color, size }) => (
+              <TabIcon
+                icon={focused ? 'time' : 'time-outline'}
+                focused={focused}
+                color={color}
+                size={size}
+              />
+            ),
+          }}
+        />
+        <Tab.Screen
+          name="ServiceArea"
+          component={ServiceAreaScreen}
+          options={{
+            tabBarLabel: 'Map',
+            tabBarIcon: ({ focused, color, size }) => (
+              <TabIcon
+                icon={focused ? 'map' : 'map-outline'}
+                focused={focused}
+                color={color}
+                size={size}
+              />
+            ),
+          }}
+        />
+        <Tab.Screen
+          name="ProfileTab"
+          component={ProfileStackNavigator}
+          options={{
+            tabBarLabel: 'Hub',
+            tabBarIcon: ({ focused, color, size }) => (
+              <TabIcon
+                icon={focused ? 'business' : 'business-outline'}
+                focused={focused}
+                color={color}
+                size={size}
+              />
+            ),
+          }}
+        />
+      </Tab.Navigator>
+    </DispatchProvider>
   );
 }
 

@@ -64,8 +64,8 @@ export const nearbyPickupQuerySchema = z.object({
       .string()
       .optional()
       .transform((val) => (val ? parseFloat(val) : 5000))
-      .refine((val) => !isNaN(val) && val > 0 && val <= 50000, {
-        message: 'radius must be between 1 and 50000 meters',
+      .refine((val) => !isNaN(val) && val > 0 && val <= 500000, {
+        message: 'radius must be between 1 and 500000 meters',
       }),
   }),
 });

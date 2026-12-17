@@ -55,6 +55,7 @@ export interface UpdateLocationDto {
 }
 
 export interface PickupRequest {
+  delivery_center_id?: string | null;
   id: string;
   user_id: string;
   address_text: string;

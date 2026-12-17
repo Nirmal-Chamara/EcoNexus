@@ -14,6 +14,7 @@ import { apiClient } from '../../services/api';
 import { errorMessage } from '../../services/waste.service';
 
 type Pickup = {
+  verification_pin?: string; collector_name?: string;
   id: string;
   status: string;
   pickup_address: string;
@@ -317,6 +318,8 @@ export function RequestDetailsScreen({
               {pickup.pickup_date.slice(0, 10)} Ãƒâ€šÃ‚Â· {pickup.time_slot}
             </AppText>
             <AppText>{pickup.pickup_address}</AppText>
+            {!!pickup.collector_name && pickup.status!=='cancelled' && <AppText>Collector: {pickup.collector_name}</AppText>}
+            {!!pickup.verification_pin && <><AppText variant="section">Pickup PIN: {pickup.verification_pin}</AppText><AppText>Give this code to the collector at handover.</AppText></>}
           </Card>
           {pickup.items.map((item) => (
             <AppText key={item.id}>
@@ -337,7 +340,7 @@ export function RequestDetailsScreen({
                 <AppText variant="caption">Pickup request ID</AppText>
               </View>
               <Button
-                label="Share Pin"
+                label="Share location"
                 onPress={() =>
                   Share.share({
                     message:
