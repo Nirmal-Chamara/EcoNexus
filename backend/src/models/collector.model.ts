@@ -137,7 +137,7 @@ export class CollectorModel {
       SELECT 
         p.id, p.user_id, p.address_text, p.waste_type, p.estimated_weight,
         p.actual_weight, p.payout_amount, p.points_awarded, p.weighed_materials,
-        p.verified_at, p.status, p.notes, p.scheduled_time, p.created_at,
+        p.verified_at, p.delivery_center_id, p.status, p.notes, p.scheduled_time, p.created_at,
         ST_Y(p.pickup_location::geometry) AS latitude,
         ST_X(p.pickup_location::geometry) AS longitude,
         a.id AS allocation_id, a.assigned_at, a.completed_at,

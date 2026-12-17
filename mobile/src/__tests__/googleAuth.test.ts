@@ -1,5 +1,6 @@
 import { act, renderHook } from '@testing-library/react-native';
-import { beforeEach, expect, jest, test } from '@jest/globals';
+import { TurboModuleRegistry } from 'react-native';
+import { afterEach, beforeEach, expect, jest, test } from '@jest/globals';
 import { useGoogleAuth } from '../hooks/useGoogleAuth';
 import { env } from '../config/env';
 import { useAuth } from '../hooks/useAuth';
@@ -37,7 +38,9 @@ const signIn = jest.fn<
   (idToken: string, keepSignedIn?: boolean, role?: string, nonce?: string) => Promise<void>
 >();
 
+afterEach(() => { jest.restoreAllMocks(); });
 beforeEach(() => {
+  jest.spyOn(TurboModuleRegistry, 'get').mockReturnValue({});
   jest.clearAllMocks();
   env.GOOGLE_WEB_CLIENT_ID = '';
   env.GOOGLE_ANDROID_CLIENT_ID = '';

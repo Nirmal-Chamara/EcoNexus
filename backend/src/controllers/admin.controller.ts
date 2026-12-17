@@ -194,9 +194,9 @@ export class AdminController {
       const offsetIdx = idx + 1;
 
       const query = `
-        SELECT 
-          v.id, v.requested_role, v.organization_name, v.registration_no, v.document_url, 
-          v.status, v.created_at, 
+        SELECT
+          v.id, v.requested_role, v.organization_name, v.registration_no, v.document_url, v.evidence_version, u.member_no,
+          v.status, v.created_at,
           u.id as user_id, u.name as user_name, u.email as user_email
         FROM verification_requests v
         JOIN users u ON v.user_id = u.id
@@ -239,15 +239,17 @@ export class AdminController {
   ): Promise<void> {
     try {
       if (!req.user) throw new AppError(401, 'Unauthorized', 'UNAUTHORIZED');
-      await AccountPolicyService.processVerification(
+      const memberNo = await AccountPolicyService.processVerification(
         req.user.id,
         req.params.id,
         req.body.status,
-        req.body.review_note
+        req.body.review_note,
+        req.body.evidence_version
       );
       res
         .status(200)
         .json({
+          member_no: memberNo,
           message: `Verification request ${req.body.status.toLowerCase()} successfully`,
         });
     } catch (error) {

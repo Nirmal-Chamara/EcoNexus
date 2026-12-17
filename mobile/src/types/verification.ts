@@ -6,6 +6,8 @@ export interface VerificationRequest {
   requested_role: 'COLLECTOR' | 'RECYCLING_CENTER';
   organization_name: string | null;
   registration_no: string | null;
+  evidence_version?: string | null;
+  member_no?: string | null;
   document_url: string | null;
   status: VerificationStatus;
   created_at: string;

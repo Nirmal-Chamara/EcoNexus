@@ -1,7 +1,11 @@
+import { parseRegistrationFiles } from '../middleware/registration-files';
 import { Router } from 'express';
 import { AuthController } from '../controllers/auth.controller';
 import { validateRequest } from '../middleware/validation.middleware';
-import { authLimiter, forgotPasswordLimiter } from '../middleware/rateLimiter.middleware';
+import {
+  authLimiter,
+  forgotPasswordLimiter,
+} from '../middleware/rateLimiter.middleware';
 import { authenticate } from '../middleware/auth.middleware';
 import {
   registerSchema,
@@ -15,11 +19,38 @@ import {
 
 const router = Router();
 
-router.post('/register', authLimiter, validateRequest(registerSchema), AuthController.register);
-router.post('/login', authLimiter, validateRequest(loginSchema), AuthController.login);
-router.post('/google', authLimiter, validateRequest(googleAuthSchema), AuthController.googleLogin);
-router.post('/email-verification/request', authenticate, forgotPasswordLimiter, AuthController.requestEmailVerification);
-router.post('/email-verification/confirm', authenticate, authLimiter, validateRequest(emailVerificationConfirmSchema), AuthController.confirmEmailVerification);
+router.post(
+  '/register',
+  authLimiter,
+  parseRegistrationFiles,
+  validateRequest(registerSchema),
+  AuthController.register
+);
+router.post(
+  '/login',
+  authLimiter,
+  validateRequest(loginSchema),
+  AuthController.login
+);
+router.post(
+  '/google',
+  authLimiter,
+  validateRequest(googleAuthSchema),
+  AuthController.googleLogin
+);
+router.post(
+  '/email-verification/request',
+  authenticate,
+  forgotPasswordLimiter,
+  AuthController.requestEmailVerification
+);
+router.post(
+  '/email-verification/confirm',
+  authenticate,
+  authLimiter,
+  validateRequest(emailVerificationConfirmSchema),
+  AuthController.confirmEmailVerification
+);
 router.post(
   '/forgot-password',
   forgotPasswordLimiter,
@@ -32,8 +63,17 @@ router.post(
   validateRequest(resetPasswordConfirmSchema),
   AuthController.resetPassword
 );
-router.post('/refresh-token', authLimiter, validateRequest(refreshTokenSchema), AuthController.refreshToken);
-router.post('/logout', validateRequest(refreshTokenSchema), AuthController.logout);
+router.post(
+  '/refresh-token',
+  authLimiter,
+  validateRequest(refreshTokenSchema),
+  AuthController.refreshToken
+);
+router.post(
+  '/logout',
+  validateRequest(refreshTokenSchema),
+  AuthController.logout
+);
 router.post('/logout-all', authenticate, AuthController.logoutAll);
 
 export default router;

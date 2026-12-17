@@ -1,12 +1,8 @@
 import { useState, useCallback } from 'react';
-import { Platform } from 'react-native';
+import { Platform, TurboModuleRegistry } from 'react-native';
 import * as WebBrowser from 'expo-web-browser';
 import * as AuthSession from 'expo-auth-session';
 import * as Crypto from 'expo-crypto';
-import {
-  GoogleSignin,
-  statusCodes,
-} from '@react-native-google-signin/google-signin';
 import { env } from '../config/env';
 import { useAuth } from './useAuth';
 import { mapApiError } from '../utils/errorMapper';
@@ -38,10 +34,15 @@ function getGoogleClientId(): string {
   return env.GOOGLE_WEB_CLIENT_ID || '';
 }
 
+function hasNativeSignIn() {
+  return TurboModuleRegistry.get('RNGoogleSignin') != null;
+}
+
 function isPlatformConfigured(requiresNonce: boolean): boolean {
   if (Platform.OS === 'web' || requiresNonce) {
     return Boolean(getGoogleClientId());
   }
+  if (!hasNativeSignIn()) return false;
   if (Platform.OS === 'ios') {
     return Boolean(env.GOOGLE_WEB_CLIENT_ID && env.GOOGLE_IOS_CLIENT_ID);
   }
@@ -87,8 +88,13 @@ export function useGoogleAuth(options?: {
       setError(null);
       setLoading(true);
 
+      let cancelledCode: string | undefined;
       try {
         const useAuthSession = Platform.OS === 'web' || Boolean(onIdentity);
+        if (!useAuthSession && !hasNativeSignIn()) {
+          setError('Use email sign-in in this app. Google Sign-In requires an EcoNexus build with Google support.');
+          return;
+        }
         if (!isPlatformConfigured(Boolean(onIdentity))) {
           throw new Error(
             'Google Sign-In is not configured for this platform. Please use email sign-in.'
@@ -137,6 +143,10 @@ export function useGoogleAuth(options?: {
           return;
         }
 
+        // Expo Go does not include the native module required during package initialization.
+        const { GoogleSignin, statusCodes } =
+          require('@react-native-google-signin/google-signin') as typeof import('@react-native-google-signin/google-signin');
+        cancelledCode = statusCodes.SIGN_IN_CANCELLED;
         GoogleSignin.configure({
           webClientId: env.GOOGLE_WEB_CLIENT_ID,
           iosClientId: env.GOOGLE_IOS_CLIENT_ID || undefined,
@@ -159,7 +169,7 @@ export function useGoogleAuth(options?: {
         await signInWithGoogle(idToken, keepSignedIn, role);
       } catch (err: unknown) {
         const code = (err as { code?: string } | null)?.code;
-        if (code === statusCodes.SIGN_IN_CANCELLED) {
+        if (cancelledCode && code === cancelledCode) {
           return;
         }
         setError(mapApiError(err, 'Failed to sign in with Google.'));

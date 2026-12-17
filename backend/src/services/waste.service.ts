@@ -254,7 +254,8 @@ export async function getRequestById(id: string, userId: string) {
 
 async function readRequest(db: Pick<PoolClient, "query">, id: string, userId: string) {
   const head = await db.query(
-    `SELECT ${PICKUP_FIELDS}, r.notes, r.updated_at,
+    `SELECT ${PICKUP_FIELDS}, r.notes, r.updated_at, CASE WHEN r.status='ACCEPTED' OR (r.status='IN_TRANSIT' AND r.verified_at IS NULL) THEN r.verification_pin END AS verification_pin,
+            (SELECT u.name FROM pickup_allocations a JOIN users u ON u.id=a.collector_id WHERE a.pickup_request_id=r.id AND a.status IN ('ACCEPTED','IN_TRANSIT','COMPLETED') ORDER BY a.assigned_at DESC LIMIT 1) AS collector_name,
             (SELECT collector_id FROM pickup_allocations
              WHERE pickup_request_id = r.id ORDER BY assigned_at DESC LIMIT 1) AS collector_id,
             ST_Y(r.pickup_location) AS pickup_lat,

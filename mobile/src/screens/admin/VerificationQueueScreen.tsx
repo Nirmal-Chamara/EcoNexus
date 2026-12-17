@@ -152,7 +152,7 @@ function VerificationCard({ item, onPress }: VerificationCardProps) {
             <Text style={styles.timeText}>{timeAgo(item.created_at)}</Text>
           </View>
 
-          {item.document_url ? (
+          {item.document_url || item.evidence_version ? (
             <View style={styles.docTagWrapper}>
               <Ionicons name="document-attach-outline" size={13} color="#059669" style={{ marginRight: 3 }} />
               <Text style={styles.docTag}>Document Attached</Text>

@@ -58,6 +58,7 @@ export const processVerificationSchema = z.object({
   body: z
     .object({
       status: z.enum(['APPROVED', 'REJECTED']),
+      evidence_version: z.string().uuid().optional(),
       review_note: z.string().trim().max(500).optional(),
     })
     .superRefine((body, context) => {

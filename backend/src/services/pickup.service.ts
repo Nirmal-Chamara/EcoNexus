@@ -13,6 +13,10 @@ const VALID_TRANSITIONS: Record<string, string[]> = {
 };
 
 export class PickupService {
+  static getOpenPickups() {
+    return PickupRequestModel.findOpen();
+  }
+
   /**
    * User creates a pickup request
    */
@@ -117,6 +121,7 @@ export class PickupService {
       }
     }
 
+    if(newStatus==='COMPLETED' && userRole!=='ADMIN') throw new AppError(409,'The receiving center confirms delivery.');
     // Validate lifecycle state transition
     const allowed = VALID_TRANSITIONS[pickup.status] || [];
     if (!allowed.includes(newStatus)) {

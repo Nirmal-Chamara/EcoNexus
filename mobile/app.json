@@ -50,9 +50,8 @@
         {
           "iosUrlScheme": "com.googleusercontent.apps.49217448520-208gq92hpbbnsqlok3uaub5i6604vrtu"
         }
-      ]
-      "expo-web-browser",
-      "expo-font"
+      ],
+      "expo-web-browser"
     ],
     "extra": {
       "eas": {

@@ -1,34 +1,50 @@
 import { z } from 'zod';
 import { phoneSchema } from './contact.validator';
 
-export const userRoleSchema = z.enum(['USER', 'COLLECTOR', 'RECYCLING_CENTER', 'ADMIN']);
-export const publicEnrollmentRoleSchema = z.enum(['USER', 'COLLECTOR', 'RECYCLING_CENTER']);
+export const userRoleSchema = z.enum([
+  'USER',
+  'COLLECTOR',
+  'RECYCLING_CENTER',
+  'ADMIN',
+]);
+export const publicEnrollmentRoleSchema = z.enum([
+  'USER',
+  'COLLECTOR',
+  'RECYCLING_CENTER',
+]);
 
 export const registerSchema = z.object({
-  body: z.object({
-    name: z.string().trim().min(2, 'Name must be at least 2 characters long').max(100),
-    email: z.string().email('Invalid email address'),
-    password: z
-      .string()
-      .min(8, 'Password must be at least 8 characters')
-      .regex(/[A-Z]/, 'Password must contain at least one uppercase letter')
-      .regex(/[a-z]/, 'Password must contain at least one lowercase letter')
-      .regex(/[0-9]/, 'Password must contain at least one number'),
-    phone: phoneSchema.optional(),
-    role: publicEnrollmentRoleSchema.default('USER'),
-    organizationName: z.string().trim().min(2).max(150).optional(),
-  }).superRefine((body, ctx) => {
-    if (
-      (body.role === 'COLLECTOR' || body.role === 'RECYCLING_CENTER') &&
-      !body.organizationName
-    ) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['organizationName'],
-        message: 'Organization name is required for partner registration',
-      });
-    }
-  }),
+  body: z
+    .object({
+      name: z
+        .string()
+        .trim()
+        .min(2, 'Name must be at least 2 characters long')
+        .max(100),
+      email: z.string().email('Invalid email address'),
+      password: z
+        .string()
+        .min(8, 'Password must be at least 8 characters')
+        .regex(/[A-Z]/, 'Password must contain at least one uppercase letter')
+        .regex(/[a-z]/, 'Password must contain at least one lowercase letter')
+        .regex(/[0-9]/, 'Password must contain at least one number'),
+      phone: phoneSchema.optional(),
+      role: publicEnrollmentRoleSchema.default('USER'),
+      permitNumber: z.string().trim().min(1).max(100).optional(),
+      organizationName: z.string().trim().min(2).max(150).optional(),
+    })
+    .superRefine((body, ctx) => {
+      if (
+        (body.role === 'COLLECTOR' || body.role === 'RECYCLING_CENTER') &&
+        !body.organizationName
+      ) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['organizationName'],
+          message: 'Organization name is required for partner registration',
+        });
+      }
+    }),
 });
 
 export const loginSchema = z.object({
@@ -50,7 +66,17 @@ export const resetPasswordRequestSchema = z.object({
   }),
 });
 export const emailVerificationConfirmSchema = z.object({
-  body: z.object({ token: z.string().trim().regex(/^[a-fA-F0-9]{64}$/, 'Enter the verification code from your email') }).strict(),
+  body: z
+    .object({
+      token: z
+        .string()
+        .trim()
+        .regex(
+          /^[a-fA-F0-9]{64}$/,
+          'Enter the verification code from your email'
+        ),
+    })
+    .strict(),
 });
 
 export const resetPasswordConfirmSchema = z.object({

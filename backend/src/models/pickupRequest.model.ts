@@ -98,6 +98,17 @@ export class PickupRequestModel {
     return result.rows;
   }
 
+  static async findOpen() {
+    const result = await db.query(`
+      SELECT id, waste_type, estimated_weight, status, scheduled_time, created_at,
+             trim(regexp_replace(address_text, '^.*,[ ]*', '')) AS address_text
+      FROM pickup_requests
+      WHERE status = 'PENDING'
+      ORDER BY created_at DESC, id DESC
+    `);
+    return result.rows;
+  }
+
   static async findNearby(lat: number, lng: number, radiusMeters: number = 5000) {
     const query = `
       SELECT 
@@ -251,6 +262,7 @@ export class PickupRequestModel {
       }
       const pickup = reqRes.rows[0];
 
+      if (!['ACCEPTED','IN_TRANSIT'].includes(pickup.status) || pickup.verified_at) throw new AppError(409,'Pickup changed. Refresh your pickups.');
       // 2. Validate handshake PIN
       const storedPin = (pickup.verification_pin || '').trim();
       const submittedPin = (data.handshakePin || '').trim();
@@ -330,7 +342,7 @@ export class PickupRequestModel {
           `,
           [
             requestId,
-            `Weighed at ${data.actualWeight} kg (${data.materials?.map((m) => `${m.name}: ${m.weight}kg`).join(', ') || 'verified'}). Handshake PIN ${submittedPin} validated.`,
+            `Weighed at ${data.actualWeight} kg (${data.materials?.map((m) => `${m.name}: ${m.weight}kg`).join(', ') || 'verified'}). Pickup PIN verified.`,
           ]
         );
       } catch {
@@ -346,7 +358,7 @@ export class PickupRequestModel {
           verifiedWeight: data.actualWeight,
           payoutAmount: payout,
           pointsAwarded: points,
-          nextStop: 'GreenTech Regional Hub #04',
+          nextStop: null,
         },
       };
     } catch (e) {
