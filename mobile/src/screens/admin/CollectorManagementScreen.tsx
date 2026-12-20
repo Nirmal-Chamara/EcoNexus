@@ -644,7 +644,7 @@ export default function CollectorManagementScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F1FAF6',
   },
   content: {
     padding: 16,
@@ -862,7 +862,7 @@ const styles = StyleSheet.create({
   vehicleInfoBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F1FAF6',
     borderRadius: 8,
     padding: 8,
     gap: 6,
@@ -1021,7 +1021,7 @@ const styles = StyleSheet.create({
   },
   haulerMetricsRow: {
     flexDirection: 'row',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F1FAF6',
     borderRadius: 8,
     padding: 8,
     marginBottom: 10,

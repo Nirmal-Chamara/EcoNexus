@@ -11,7 +11,7 @@ import { emitPickupStatusUpdate } from '../sockets/pickup.socket';
 
 const router = Router();
 router.use(authenticate, requireActive);
-const categories = `SELECT DISTINCT c.id,c.name FROM pickup_request_items i JOIN waste_listings l ON l.id=i.listing_id JOIN waste_categories c ON c.id=l.category_id WHERE i.request_id=p.id
+const categories = `SELECT DISTINCT c.id,c.name FROM pickup_request_items i JOIN listing_materials l ON l.listing_id=i.listing_id JOIN waste_categories c ON c.id=l.category_id WHERE i.request_id=p.id
 UNION SELECT c.id,c.name FROM waste_categories c WHERE upper(c.name)=upper(p.waste_type) AND NOT EXISTS(SELECT 1 FROM pickup_request_items WHERE request_id=p.id)`;
 router.get('/centers', authorize('COLLECTOR'), async (_, res, next) => {
   try {

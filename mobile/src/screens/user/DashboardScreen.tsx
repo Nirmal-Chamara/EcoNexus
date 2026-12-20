@@ -8,7 +8,6 @@ import { fontFamily } from '../../theme/typography';
 import { HomePanel, finished, useHome } from './HomePanel';
 import type { Panel } from './HomePanel';
 import * as ImagePicker from 'expo-image-picker';
-import { apiClient } from '../../services/api';
 import { errorMessage } from '../../services/waste.service';
 import Button from '../../components/waste/Button';
 import React, { useState } from 'react';
@@ -38,28 +37,11 @@ export default function DashboardScreen({ navigation }: Props) {
   const home = useHome();
   const data = home.data;
   const [panel, setPanel] = useState<Panel>();
-  const [joining, setJoining] = useState(false);
-  const progress = Math.min(100, Math.floor((data?.paper ?? 0) * 20));
   const active = data?.requests.filter((p) => !finished(p)) ?? [];
   const close = () => setPanel(undefined);
   const track = (id: string) => {
     close();
     navigation?.navigate('Activity', { screen: 'RequestDetails', params: { id }, initial: false });
-  };
-  const handleJoinSprint = async () => {
-    if (data?.joined) {
-      handleStartListing();
-      return;
-    }
-    setJoining(true);
-    try {
-      await apiClient.post('/community/sprint');
-      home.reload();
-    } catch (e) {
-      Alert.alert('Could not join', errorMessage(e));
-    } finally {
-      setJoining(false);
-    }
   };
   const camera = async () => {
     try {
@@ -218,7 +200,7 @@ export default function DashboardScreen({ navigation }: Props) {
             <View style={styles.heroCopy}>
               <Text style={styles.pill}>
                 {next
-                  ? 'Pickup Â· ' + next.status.replace(/_/g, ' ').toLowerCase()
+                  ? 'Pickup · ' + next.status.replace(/_/g, ' ').toLowerCase()
                   : 'Doorstep collection'}
               </Text>
               <Text style={styles.heroTitle}>
@@ -313,63 +295,6 @@ export default function DashboardScreen({ navigation }: Props) {
               </Pressable>
             ))}
           </View>
-          {/* 8. Community Sprint Banner */}
-          <View style={styles.sprintCard}>
-            <View style={styles.sprintTopRow}>
-              <View style={styles.sprintBadgeGroup}>
-                <Ionicons
-                  name="trophy-outline"
-                  size={15}
-                  color="#059669"
-                  style={{ marginRight: 4 }}
-                />
-                <Text style={styles.sprintTagText}>COMMUNITY SPRINT</Text>
-              </View>
-              <View style={styles.sprintRewardBadge}>
-                <Text style={styles.sprintRewardText}>{data?.participants ?? '-'} joined</Text>
-              </View>
-            </View>
-
-            <Text style={styles.sprintTitle}>Divert 5 kg of Waste Paper</Text>
-            <Text style={styles.sprintSubtitle}>
-              Verified paper and cardboard from completed pickups count after you join.
-            </Text>
-
-            <View style={styles.sprintProgressRow}>
-              <Text style={styles.sprintProgressText}>
-                Progress: {data?.paper.toFixed(1) ?? '-'} kg / 5 kg
-              </Text>
-              <Text style={styles.sprintPercentText}>{progress}%</Text>
-            </View>
-            <View style={styles.sprintProgressBarTrack}>
-              <View style={[styles.sprintProgressBarFill, { width: `${progress}%` }]} />
-            </View>
-
-            <View style={styles.sprintFooterRow}>
-              <View style={styles.sprintTimeGroup}>
-                <Ionicons
-                  name="time-outline"
-                  size={14}
-                  color="#6B7280"
-                  style={{ marginRight: 4 }}
-                />
-                <Text style={styles.sprintTimeText}>
-                  {progress === 100 ? 'Goal reached' : data?.joined ? 'Joined' : 'Open to join'}
-                </Text>
-              </View>
-              <Pressable
-                accessibilityRole="button"
-                disabled={joining || !data}
-                accessibilityLabel={data?.joined ? 'List paper' : 'Join Sprint'}
-                onPress={handleJoinSprint}
-              >
-                <Text style={styles.joinSprintLink}>
-                  {data?.joined ? 'List paper' : joining ? 'Joining...' : 'Join Sprint'}
-                </Text>
-              </Pressable>
-            </View>
-          </View>
-
           {/* 9. Photo listing */}
           <View style={styles.smartSortingCard}>
             <View style={styles.smartSortingLeft}>
@@ -513,98 +438,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     padding: 12,
   },
-  sprintCard: {
-    backgroundColor: '#F0FDF4',
-    borderWidth: 1,
-    borderColor: '#BBF7D0',
-    borderRadius: 20,
-    padding: 16,
-  },
-  sprintTopRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  sprintBadgeGroup: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  sprintTagText: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: '#059669',
-    letterSpacing: 0.5,
-  },
-  sprintRewardBadge: {
-    backgroundColor: '#FEF3C7',
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 10,
-  },
-  sprintRewardText: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: '#D97706',
-  },
-  sprintTitle: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: '#111827',
-    marginTop: 6,
-  },
-  sprintSubtitle: {
-    fontSize: 11,
-    color: '#6B7280',
-    marginTop: 2,
-  },
-  sprintProgressRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginTop: 10,
-  },
-  sprintProgressText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: '#374151',
-  },
-  sprintPercentText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#059669',
-  },
-  sprintProgressBarTrack: {
-    height: 6,
-    backgroundColor: '#E5E7EB',
-    borderRadius: 3,
-    marginTop: 4,
-    overflow: 'hidden',
-  },
-  sprintProgressBarFill: {
-    width: '60%',
-    height: '100%',
-    backgroundColor: '#10B981',
-    borderRadius: 3,
-  },
-  sprintFooterRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginTop: 12,
-  },
-  sprintTimeGroup: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  sprintTimeText: {
-    fontSize: 11,
-    color: '#6B7280',
-  },
-  joinSprintLink: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#059669',
-  },
-
   // 9. Photo listing
   smartSortingCard: {
     flexDirection: 'row',

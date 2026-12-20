@@ -136,6 +136,7 @@ export default function MyListingsScreen({ navigation }: Props) {
     try {
       await updateListing(item.id, {
         categoryId: item.category_id,
+        categoryIds:item.category_ids,
         description: item.description || undefined,
         quantity: Number(item.quantity),
         unit: item.unit,

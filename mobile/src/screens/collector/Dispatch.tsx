@@ -115,12 +115,12 @@ function Job({
       {!!job.scheduled_time && <Text>{new Date(job.scheduled_time).toLocaleString()}</Text>}
       {!!job.user_name && <Text>{job.user_name}</Text>}
       {!!job.notes && <Text>{job.notes}</Text>}
-      {!done && job.latitude != null && job.longitude != null && (
+      {!done && !open && (
         <View style={s.row}>
           <Action
             light
             title="Directions"
-            onPress={() => directions(job.latitude + ',' + job.longitude)}
+            onPress={() => directions(job.latitude!=null&&job.longitude!=null?job.latitude + ',' + job.longitude:job.address_text)}
           />
           {!!job.user_phone && (
             <Action

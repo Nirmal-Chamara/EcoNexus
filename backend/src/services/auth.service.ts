@@ -94,8 +94,8 @@ export class AuthService {
         input.role === 'USER' ? 'ACTIVE' : 'PENDING_VERIFICATION';
 
       const userRes = await client.query(
-        `INSERT INTO users (name, email, password_hash, phone, role, status, email_verified_at)
-         VALUES ($1, $2, $3, $4, $5, $6, CASE WHEN $7::boolean THEN NOW() ELSE NULL END)
+        `INSERT INTO users (name, email, password_hash, phone, role, status, email_verified_at, address_text)
+         VALUES ($1, $2, $3, $4, $5, $6, CASE WHEN $7::boolean THEN NOW() ELSE NULL END, $8)
          RETURNING id, name, email, role, status, token_version, member_no, email_verified_at`,
         [
           input.name,
@@ -105,6 +105,7 @@ export class AuthService {
           input.role,
           initialStatus,
           env.DEV_SKIP_EMAIL_VERIFICATION,
+          input.role === "USER" ? input.pickupAddress ?? null : null,
         ]
       );
 

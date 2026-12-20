@@ -253,7 +253,7 @@ export default function CapacityScreen() {
           </View>
 
           {/* Safety & Thresholds Note */}
-          <View style={[styles.card, { backgroundColor: '#F8FAFC' }]}>
+          <View style={[styles.card, { backgroundColor: '#F1FAF6' }]}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 6 }}>
               <Ionicons name="information-circle-outline" size={18} color="#64748B" />
               <Text style={{ fontSize: 13, fontWeight: '700', color: '#334155' }}>
@@ -274,7 +274,7 @@ export default function CapacityScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F8FAF9',
+    backgroundColor: '#F1FAF6',
   },
   header: {
     flexDirection: 'row',
@@ -374,7 +374,7 @@ const styles = StyleSheet.create({
   },
   metricBox: {
     flex: 1,
-    backgroundColor: '#F8FAF9',
+    backgroundColor: '#F1FAF6',
     borderRadius: 12,
     padding: 14,
     borderWidth: 1,

@@ -5,6 +5,8 @@ export const idRule = [param("id").isUUID()];
 const todayLocal = () => new Date().toLocaleDateString("en-CA"); // YYYY-MM-DD
 
 export const listingRules = [
+  body("categoryIds").optional().isArray({min:1,max:30}),
+  body("categoryIds.*").isInt({min:1}).toInt(),
   body("categoryId").isInt({ min: 1 }).toInt(),
   body("title").optional({ values: "falsy" }).trim().isLength({ min: 3, max: 100 }),
   body("description").optional({ values: "null" }).trim().isLength({ max: 1000 }),

@@ -2,6 +2,7 @@ import { apiClient } from './api';
 import type { User } from '../types/user';
 
 export interface UpdateProfileInput {
+  address_text?: string | null;
   name?: string;
   phone?: string | null;
 }

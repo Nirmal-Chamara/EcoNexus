@@ -30,6 +30,7 @@ export const registerSchema = z.object({
         .regex(/[0-9]/, 'Password must contain at least one number'),
       phone: phoneSchema.optional(),
       role: publicEnrollmentRoleSchema.default('USER'),
+      pickupAddress: z.string().trim().min(5).max(300).optional(),
       permitNumber: z.string().trim().min(1).max(100).optional(),
       organizationName: z.string().trim().min(2).max(150).optional(),
     })

@@ -149,7 +149,7 @@ export default function SuggestedCollectorsScreen({
           <AppText color={colors.primary}>Available within {item.within_km} km</AppText>
           <AppText variant="muted">
             {item.vehicle_type?.replace(/_/g, ' ') || 'Hauler'}
-            {item.capacity ? ' Â· ' + item.capacity + ' kg capacity' : ''} Â·{' '}
+            {item.capacity ? ' · ' + item.capacity + ' kg capacity' : ''} ·{' '}
             {item.completed_pickups} pickups
           </AppText>
         </Card>
@@ -165,7 +165,7 @@ export default function SuggestedCollectorsScreen({
         {Number.isFinite(km) && <AppText color={colors.primary}>{km.toFixed(1)} km away</AppText>}
         {!!item.address_text && <AppText variant="muted">{item.address_text}</AppText>}
         {!!item.accepted_categories.length && (
-          <AppText>{item.accepted_categories.map((c) => c.name).join(' Â· ')}</AppText>
+          <AppText>{item.accepted_categories.map((c) => c.name).join(' · ')}</AppText>
         )}
         <View style={styles.row}>
           {!!destination && (
@@ -254,7 +254,7 @@ export default function SuggestedCollectorsScreen({
               />
             </View>
             <AppText variant="muted">
-              {haulers ? 'Available within 50 km' : 'Nearest centers first'} Â· {origin.label}
+              {haulers ? 'Available within 50 km' : 'Nearest centers first'} · {origin.label}
             </AppText>
             {haulers && (
               <Card tone="mint" style={styles.card}>
@@ -275,7 +275,7 @@ export default function SuggestedCollectorsScreen({
           <Card style={styles.card}>
             <AppText>
               {loading
-                ? 'Searchingâ€¦'
+                ? 'Searching...'
                 : error ||
                   (term
                     ? 'No matches. Try a different search.'

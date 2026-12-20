@@ -467,7 +467,7 @@ export default function UpdateCollectionScreen(props: Props) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F1FAF6',
   },
   content: {
     padding: 16,
@@ -812,7 +812,7 @@ const styles = StyleSheet.create({
   materialRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F1FAF6',
     borderRadius: 10,
     padding: 10,
     marginBottom: 8,

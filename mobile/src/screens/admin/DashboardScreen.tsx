@@ -572,7 +572,7 @@ export default function DashboardScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F8FAF9',
+    backgroundColor: '#F1FAF6',
   },
   contentContainer: {
     paddingHorizontal: 16,
@@ -888,7 +888,7 @@ const styles = StyleSheet.create({
   verificationItem: {
     borderWidth: 1,
     borderColor: '#F1F5F9',
-    backgroundColor: '#F8FAF9',
+    backgroundColor: '#F1FAF6',
     borderRadius: 12,
     padding: 12,
     marginBottom: 10,
@@ -1193,7 +1193,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F1FAF6',
     borderWidth: 1,
     borderColor: '#E2E8F0',
     borderRadius: 12,

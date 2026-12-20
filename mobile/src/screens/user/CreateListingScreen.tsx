@@ -29,7 +29,7 @@ import {
 const MAX_PHOTOS = 4;
 const PHOTO_LABELS = ['Front view', 'Close-up', 'Side view', 'Detail'];
 const CHIPS = [1, 5, 10, 25];
-const POINTS_PER_KG = 15; // placeholder: same rate the backend uses
+const POINTS_PER_KG = 30;
 
 const SIZES: {
   key: ContainerSize;
@@ -54,11 +54,17 @@ const CATEGORY_ICONS: Record<string, keyof typeof Ionicons.glyphMap> = {
 
 type Props = {
   initialPhoto?: string;
+  initialCategory?: number;
   listingId?: string; // set when editing an existing listing
   onDone: (listingId: string, goNext: boolean) => void;
 };
 
-export default function CreateListingScreen({ listingId, initialPhoto, onDone }: Props) {
+export default function CreateListingScreen({
+  listingId,
+  initialPhoto,
+  initialCategory,
+  onDone,
+}: Props) {
   const editing = !!listingId;
 
   const [categories, setCategories] = useState<WasteCategory[]>([]);
@@ -66,7 +72,9 @@ export default function CreateListingScreen({ listingId, initialPhoto, onDone }:
   const [loadingListing, setLoadingListing] = useState(editing);
   const [currentStatus, setCurrentStatus] = useState<'draft' | 'active'>('draft');
   const [photos, setPhotos] = useState<string[]>(initialPhoto ? [initialPhoto] : []); // local file paths or existing https URLs
-  const [categoryId, setCategoryId] = useState<number | null>(null);
+  const [categoryIds, setCategoryIds] = useState<number[]>(
+    initialCategory ? [initialCategory] : []
+  );
   const [weight, setWeight] = useState(5);
   const [size, setSize] = useState<ContainerSize>('medium');
   const [isCleaned, setIsCleaned] = useState(false);
@@ -77,9 +85,7 @@ export default function CreateListingScreen({ listingId, initialPhoto, onDone }:
   useEffect(() => {
     getCategories()
       .then(setCategories)
-      .catch(() =>
-        Alert.alert('Could not load categories', 'Check your connection and try again.')
-      )
+      .catch(() => Alert.alert('Could not load categories', 'Check your connection and try again.'))
       .finally(() => setLoadingCats(false));
   }, []);
 
@@ -88,7 +94,7 @@ export default function CreateListingScreen({ listingId, initialPhoto, onDone }:
     if (!listingId) return;
     getListing(listingId)
       .then((l) => {
-        setCategoryId(l.category_id);
+        setCategoryIds(l.category_ids ?? [l.category_id]);
         setWeight(Math.min(50, Number(l.quantity)) || 5);
         setSize(l.container_size ?? 'medium');
         setIsCleaned(!!l.is_cleaned);
@@ -142,7 +148,7 @@ export default function CreateListingScreen({ listingId, initialPhoto, onDone }:
   const addWeight = (n: number) => setWeight((w) => Math.min(50, Math.round((w + n) * 2) / 2));
 
   const submit = async (status: 'draft' | 'active') => {
-    if (categoryId === null) {
+    if (!categoryIds.length) {
       Alert.alert('Choose a category', 'Pick the material type first.');
       return;
     }
@@ -160,7 +166,8 @@ export default function CreateListingScreen({ listingId, initialPhoto, onDone }:
         uploaded.push({ url, label: PHOTO_LABELS[i] });
       }
       const payload = {
-        categoryId,
+        categoryId: categoryIds[0],
+        categoryIds,
         description: notes.trim() || undefined,
         quantity: weight,
         unit: 'kg' as const,
@@ -258,17 +265,22 @@ export default function CreateListingScreen({ listingId, initialPhoto, onDone }:
 
       {/* Category */}
       <View style={styles.gap10}>
-        <AppText variant="section">Material Category</AppText>
+        <AppText variant="section">Materials ({categoryIds.length})</AppText>
+        <AppText variant="muted">Select all that apply. Enter the combined quantity once.</AppText>
         {loadingCats ? (
           <ActivityIndicator color={colors.primary} />
         ) : (
           <View style={styles.catGrid}>
             {categories.map((c) => {
-              const selected = c.id === categoryId;
+              const selected = categoryIds.includes(c.id);
               return (
                 <Pressable
                   key={c.id}
-                  onPress={() => setCategoryId(c.id)}
+                  onPress={() =>
+                    setCategoryIds((ids) =>
+                      ids.includes(c.id) ? ids.filter((n) => n !== c.id) : [...ids, c.id]
+                    )
+                  }
                   style={[
                     styles.cat,
                     selected && { borderColor: colors.primary, backgroundColor: colors.mint },

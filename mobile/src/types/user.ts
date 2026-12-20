@@ -5,6 +5,7 @@ export type AccountStatus = 'ACTIVE' | 'PENDING_VERIFICATION' | 'REJECTED' | 'SU
 
 /** Exact user summary returned by login, registration and admin status updates. */
 export interface UserSummary {
+  address_text?: string | null;
   member_no?: string | null;
   id: string;
   name: string;
@@ -35,6 +36,7 @@ export interface LoginInput {
 }
 
 export interface RegisterInput {
+  pickupAddress?: string;
   permitNumber?: string;
   documents?: import('expo-document-picker').DocumentPickerAsset[];
   name: string;

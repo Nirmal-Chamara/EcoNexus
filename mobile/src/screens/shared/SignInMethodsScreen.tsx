@@ -200,8 +200,8 @@ export default function SignInMethodsScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#F8FAF9' },
-  container: { flexGrow: 1, padding: 20, backgroundColor: '#F8FAF9' },
+  screen: { flex: 1, backgroundColor: '#F1FAF6' },
+  container: { flexGrow: 1, padding: 20, backgroundColor: '#F1FAF6' },
   card: {
     backgroundColor: '#FFFFFF',
     borderRadius: 24,

@@ -1,5 +1,5 @@
-import React, { useEffect, useRef } from 'react';
-import { Alert, Animated, Easing, Platform, StyleSheet, Linking } from 'react-native';
+import React, { useEffect } from 'react';
+import { Alert, View, StyleSheet, Linking } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { useAuth } from '../context/AuthContext';
 import AuthNavigator from './AuthNavigator';
@@ -95,21 +95,6 @@ export default function RootNavigator() {
 
   const flow = getRootFlow(status, user, onboardingSeen);
   const transitionKey = `${flow}:${user?.role ?? 'public'}:${user?.status ?? 'signedOut'}:${ftueStep}`;
-  const opacity = useRef(new Animated.Value(1)).current;
-  const previousTransitionKey = useRef(transitionKey);
-
-  useEffect(() => {
-    if (previousTransitionKey.current === transitionKey) return;
-    previousTransitionKey.current = transitionKey;
-    opacity.setValue(0);
-    Animated.timing(opacity, {
-      toValue: 1,
-      duration: 180,
-      easing: Easing.out(Easing.ease),
-      useNativeDriver: Platform.OS !== 'web',
-    }).start();
-  }, [opacity, transitionKey]);
-
   let screen: React.ReactNode;
   if (recoveryToken) {
     screen = (
@@ -192,7 +177,7 @@ export default function RootNavigator() {
 
   return (
     <NavigationContainer key={transitionKey} linking={linking}>
-      <Animated.View style={[styles.flow, { opacity }]}>{screen}</Animated.View>
+      <View style={styles.flow}>{screen}</View>
     </NavigationContainer>
   );
 }

@@ -1,4 +1,6 @@
-import { useCallback, useState } from 'react';
+import CurrentLocation from '../../components/common/CurrentLocation';
+import { userService } from '../../services/user.service';
+import { useCallback, useState, useEffect, useRef } from 'react';
 import { Alert, ScrollView, Share, StyleSheet, TextInput, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -14,7 +16,8 @@ import { apiClient } from '../../services/api';
 import { errorMessage } from '../../services/waste.service';
 
 type Pickup = {
-  verification_pin?: string; collector_name?: string;
+  verification_pin?: string;
+  collector_name?: string;
   id: string;
   status: string;
   pickup_address: string;
@@ -38,6 +41,23 @@ export function RequestCollectionScreen({
 }: NativeStackScreenProps<WasteStackParamList, 'RequestCollection'>) {
   const { listingIds } = route.params;
   const [address, setAddress] = useState('');
+  const [saved, setSaved] = useState('');
+  const edited = useRef(false);
+  useEffect(() => {
+    let active = true;
+    userService
+      .getMe()
+      .then((profile) => {
+        if (!active) return;
+        const value = profile.address_text || '';
+        setSaved(value);
+        if (!edited.current) setAddress(value);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
   const [date, setDate] = useState(localDate(1));
   const [slot, setSlot] = useState('morning');
   const [pin, setPin] = useState<{ pickupLat: number; pickupLng: number }>();
@@ -55,58 +75,13 @@ export function RequestCollectionScreen({
     setLocationHint('');
   }
 
-  async function locateCurrent() {
-    if (!(await Location.hasServicesEnabledAsync())) {
-      setLocationHint('Turn on device location or tap the map to choose a pickup point.');
-      return;
-    }
-    let timeout: ReturnType<typeof setTimeout> | undefined;
-    try {
-      const fix = await Promise.race([
-        Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }),
-        new Promise<null>((resolve) => {
-          timeout = setTimeout(() => resolve(null), 12000);
-        }),
-      ]);
-      if (fix) {
-        placePin(fix.coords);
-        return;
-      }
-    } catch {
-      // Android can report an unavailable fix even with location services enabled.
-    } finally {
-      clearTimeout(timeout);
-    }
-
-    const recent = await Location.getLastKnownPositionAsync({
-      maxAge: 120000,
-      requiredAccuracy: 100,
-    }).catch(() => null);
-    if (recent) {
-      Alert.alert(
-        'Use recent location?',
-        'GPS is unavailable. This location is under two minutes old. Check the pin before submitting.',
-        [
-          { text: 'Cancel', style: 'cancel' },
-          { text: 'Use recent location', onPress: () => placePin(recent.coords) },
-        ]
-      );
-      return;
-    }
-    setLocationHint('No GPS fix yet. Retry, search for an address or tap the map.');
-  }
-
-  async function locate(byAddress: boolean) {
+  async function locateAddress() {
     setBusy(true);
     setShowMap(true);
     setLocationHint('');
     try {
       if (!(await Location.requestForegroundPermissionsAsync()).granted) {
         Alert.alert('Location access off', 'Tap the map to set the pickup point manually.');
-        return;
-      }
-      if (!byAddress) {
-        await locateCurrent();
         return;
       }
       const coords = (await Location.geocodeAsync(address.trim()))[0];
@@ -157,25 +132,58 @@ export function RequestCollectionScreen({
         placeholderTextColor={colors.textMuted}
         value={address}
         onChangeText={(text) => {
+          edited.current = true;
           setAddress(text);
           setPin(undefined);
         }}
         maxLength={300}
       />
-      <AppText variant="label">Pickup point</AppText>
+      {!!saved && (
+        <Button
+          variant="soft"
+          label={address === saved ? 'Use another address' : 'Use saved address'}
+          onPress={() => {
+            edited.current = true;
+            setAddress(address === saved ? '' : saved);
+            setPin(undefined);
+            setLocationHint('');
+          }}
+        />
+      )}
+      <AppText variant="label">Pickup point (optional)</AppText>
+      <AppText>
+        Without a pin, collectors can find this request under All by searching your address.
+      </AppText>
       <Button
         variant="soft"
         disabled={busy || address.trim().length < 5}
         label="Find address on map"
-        onPress={() => locate(true)}
+        onPress={locateAddress}
+      />
+      <CurrentLocation
+        disabled={busy}
+        allowPinOnly
+        onUse={(value, point) => {
+          if (value) {
+            edited.current = true;
+            setAddress(value);
+          }
+          placePin(point);
+          setShowMap(true);
+          setLocationHint('Check the address and pin before requesting collection.');
+        }}
       />
       <View style={styles.options}>
-        <Button
-          variant="linkText"
-          disabled={busy}
-          label="Use current location"
-          onPress={() => locate(false)}
-        />
+        {pin && (
+          <Button
+            label="Remove pin"
+            variant="linkText"
+            onPress={() => {
+              setPin(undefined);
+              setLocationHint('');
+            }}
+          />
+        )}
         {!showMap && (
           <Button variant="linkText" label="Pick on map" onPress={() => setShowMap(true)} />
         )}
@@ -243,7 +251,6 @@ export function RequestCollectionScreen({
         label="Request collection"
         loading={busy}
         disabled={
-          !pin ||
           busy ||
           address.trim().length < 5 ||
           !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
@@ -315,15 +322,22 @@ export function RequestDetailsScreen({
           <Card tone="mint">
             <AppText variant="title">{pickup.status.replace(/_/g, ' ').toUpperCase()}</AppText>
             <AppText>
-              {pickup.pickup_date.slice(0, 10)} Ãƒâ€šÃ‚Â· {pickup.time_slot}
+              {pickup.pickup_date.slice(0, 10)} · {pickup.time_slot}
             </AppText>
             <AppText>{pickup.pickup_address}</AppText>
-            {!!pickup.collector_name && pickup.status!=='cancelled' && <AppText>Collector: {pickup.collector_name}</AppText>}
-            {!!pickup.verification_pin && <><AppText variant="section">Pickup PIN: {pickup.verification_pin}</AppText><AppText>Give this code to the collector at handover.</AppText></>}
+            {!!pickup.collector_name && pickup.status !== 'cancelled' && (
+              <AppText>Collector: {pickup.collector_name}</AppText>
+            )}
+            {!!pickup.verification_pin && (
+              <>
+                <AppText variant="section">Pickup PIN: {pickup.verification_pin}</AppText>
+                <AppText>Give this code to the collector at handover.</AppText>
+              </>
+            )}
           </Card>
           {pickup.items.map((item) => (
             <AppText key={item.id}>
-              {item.title} Ãƒâ€šÃ‚Â· {item.quantity} {item.unit}
+              {item.title} · {item.quantity} {item.unit}
             </AppText>
           ))}
           <AppText variant="section">Pickup timeline</AppText>

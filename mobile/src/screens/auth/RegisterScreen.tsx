@@ -1,3 +1,4 @@
+import CurrentLocation from '../../components/common/CurrentLocation';
 import type { DocumentPickerAsset } from 'expo-document-picker';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import React, { useEffect, useRef, useState } from 'react';
@@ -165,6 +166,7 @@ export default function RegisterScreen({ navigation, route }: Props) {
   }, [step]);
 
   const [files, setFiles] = useState<DocumentPickerAsset[]>([]);
+  const [pickupAddress, setPickupAddress] = useState('');
   const [permit, setPermit] = useState('');
   const [uploadError, setUploadError] = useState('');
   async function choose() {
@@ -196,6 +198,10 @@ export default function RegisterScreen({ navigation, route }: Props) {
             ? ['organizationName']
             : [];
     const valid = fields.length === 0 || (await trigger(fields as (keyof RegisterForm)[]));
+    if (step === 2 && !requiresOrg && pickupAddress.trim() && pickupAddress.trim().length < 5) {
+      setUploadError('Enter your full pickup address or leave it blank.');
+      return;
+    }
     if (step === 2 && requiresOrg && (!permit.trim() || !files.length)) {
       setUploadError('Enter the number on your permit and attach your documents.');
       return;
@@ -215,6 +221,7 @@ export default function RegisterScreen({ navigation, route }: Props) {
         email: data.email,
         password: data.password,
         role: data.role,
+        pickupAddress: requiresOrg ? undefined : pickupAddress.trim() || undefined,
         ...(requiresOrg ? { permitNumber: permit.trim(), documents: files } : {}),
         phone: data.phone || undefined,
         organizationName: requiresOrg ? data.organizationName || undefined : undefined,
@@ -709,10 +716,35 @@ export default function RegisterScreen({ navigation, route }: Props) {
                 <View style={styles.infoIconCircle}>
                   <Ionicons name="checkmark-done-circle-outline" size={28} color="#059669" />
                 </View>
-                <Text style={styles.cardTitle}>No organization details needed</Text>
+                <Text style={styles.cardTitle}>Pickup address (optional)</Text>
                 <Text style={styles.cardBody}>
-                  Household accounts can continue directly to the review step.
+                  Save your usual pickup location. You can change it for any collection.
                 </Text>
+                <CurrentLocation
+                  onUse={(value) => {
+                    setPickupAddress(value);
+                    setUploadError('');
+                  }}
+                />
+                <TextInput
+                  value={pickupAddress}
+                  onChangeText={(v) => {
+                    setPickupAddress(v);
+                    setUploadError('');
+                  }}
+                  maxLength={300}
+                  multiline
+                  placeholder="House number, street, town"
+                  style={{
+                    alignSelf: 'stretch',
+                    marginTop: 12,
+                    padding: 14,
+                    color: '#103C32',
+                    backgroundColor: '#F1FAF6',
+                    borderRadius: 14,
+                  }}
+                />
+                {!!uploadError && <Text style={styles.errorText}>{uploadError}</Text>}
               </View>
             )}
           </View>
@@ -756,6 +788,12 @@ export default function RegisterScreen({ navigation, route }: Props) {
                   <Text style={styles.reviewVal}>{watch('email')}</Text>
                 </View>
 
+                {!requiresOrg && !!pickupAddress.trim() && (
+                  <View style={styles.reviewItem}>
+                    <Text style={styles.reviewKey}>Pickup address</Text>
+                    <Text style={styles.reviewVal}>{pickupAddress.trim()}</Text>
+                  </View>
+                )}
                 {!!watch('phone') && (
                   <View style={styles.reviewItem}>
                     <Text style={styles.reviewKey}>Phone:</Text>

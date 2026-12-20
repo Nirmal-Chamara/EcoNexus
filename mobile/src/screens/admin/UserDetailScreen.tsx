@@ -518,7 +518,7 @@ export default function UserDetailScreen() {
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#F8FAF9' },
+  screen: { flex: 1, backgroundColor: '#F1FAF6' },
   scroll: { flex: 1 },
   scrollContent: { paddingBottom: 48 },
 
@@ -736,7 +736,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#E2E8F0',
     borderRadius: 10,
-    backgroundColor: '#F8FAF9',
+    backgroundColor: '#F1FAF6',
     padding: 12,
     minHeight: 84,
     marginBottom: 14,

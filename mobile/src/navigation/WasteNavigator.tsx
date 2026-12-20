@@ -58,6 +58,7 @@ export default function WasteNavigator() {
           <CreateListingScreen
             key={route.params?.photoUri}
             initialPhoto={route.params?.photoUri}
+            initialCategory={route.params?.categoryId}
             onDone={(id, goNext) =>
               goNext
                 ? navigation.replace('RequestCollection', { listingIds: [id] })

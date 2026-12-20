@@ -578,7 +578,7 @@ export default function CreateWasteListingScreen({ onDone }: CreateWasteListingS
 const styles = StyleSheet.create({
   rootContainer: {
     flex: 1,
-    backgroundColor: '#F8FAF9',
+    backgroundColor: '#F1FAF6',
     position: 'relative',
   },
   container: {
@@ -773,7 +773,7 @@ const styles = StyleSheet.create({
   weightDisplay: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F8FAF9',
+    backgroundColor: '#F1FAF6',
     borderWidth: 1,
     borderColor: '#CBD5E1',
     borderRadius: 8,
@@ -1054,7 +1054,7 @@ const styles = StyleSheet.create({
   },
   modalSummaryBox: {
     width: '100%',
-    backgroundColor: '#F8FAF9',
+    backgroundColor: '#F1FAF6',
     borderRadius: 14,
     padding: 14,
     gap: 8,
