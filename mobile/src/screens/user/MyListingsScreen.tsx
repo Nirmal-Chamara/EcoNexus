@@ -400,7 +400,7 @@ function ListingCard({
 
       {!selecting && (item.status === 'requested' || item.status === 'scheduled') && (
         <Button
-          label={item.status === 'scheduled' ? 'Track Live Hauler' : 'View Request'}
+          label={item.status === 'scheduled' ? 'Track pickup' : 'View Request'}
           icon="navigate-outline"
           onPress={onTrack}
         />

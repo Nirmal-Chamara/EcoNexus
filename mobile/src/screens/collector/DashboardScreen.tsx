@@ -99,6 +99,15 @@ export default function DashboardScreen() {
             ))}
           </View>
           <Action
+            title="Direct requests and discussions"
+            onPress={() =>
+              nav.navigate('RequestsTab', {
+                screen: 'RequestsList',
+                params: { view: 'Discussions', at: Date.now() },
+              })
+            }
+          />
+          <Action
             title="Manage assigned pickups"
             onPress={() =>
               nav.navigate('RequestsTab', {

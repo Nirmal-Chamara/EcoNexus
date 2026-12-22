@@ -261,8 +261,8 @@ export default function CapacityScreen() {
               </Text>
             </View>
             <Text style={{ fontSize: 12, color: '#64748B', lineHeight: 18 }}>
-              • At 80% utilization, alerts are triggered on incoming haulers.{'\n'}• Beyond 95%
-              capacity, haulers are automatically redirected to nearby overflow partners.
+              • At 80% utilization, alerts are triggered on incoming collectors.{'\n'}• Beyond 95%
+              capacity, collectors are automatically redirected to nearby overflow partners.
             </Text>
           </View>
         </ScrollView>

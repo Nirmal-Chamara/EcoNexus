@@ -13,7 +13,7 @@ import RequestDetailsScreen from '../screens/collector/RequestDetailsScreen';
 import UpdateCollectionScreen from '../screens/collector/UpdateCollectionScreen';
 
 export type CollectorRequestsStackParamList = {
-  RequestsList: { view: 'All' | 'Assigned'; at: number } | undefined;
+  RequestsList: { view: 'All' | 'Assigned' | 'Discussions'; at: number } | undefined;
   RequestDetails: { pickupId: string };
   UpdateCollection: { pickupId: string };
 };

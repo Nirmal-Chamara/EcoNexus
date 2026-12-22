@@ -98,31 +98,23 @@ export class PickupRequestModel {
     return result.rows;
   }
 
-  static async findOpen() {
-    const result = await db.query(`
-      SELECT id, waste_type, estimated_weight, status, scheduled_time, created_at,
-             trim(regexp_replace(address_text, '^.*,[ ]*', '')) AS address_text
-      FROM pickup_requests
-      WHERE status = 'PENDING'
-      ORDER BY created_at DESC, id DESC
-    `);
-    return result.rows;
+  static async findOpen() { return this.search(); }
+
+  static async findNearby(lat:number,lng:number,radiusMeters=5000) {
+    return this.search({lat,lng,radiusMeters});
   }
 
-  static async findNearby(lat: number, lng: number, radiusMeters: number = 5000) {
-    const query = `
-      SELECT 
-        p.id, p.user_id, p.address_text, p.waste_type, p.estimated_weight,
-        p.images, p.status, p.notes, p.scheduled_time, p.created_at,
-        ST_Y(p.pickup_location::geometry) AS latitude,
-        ST_X(p.pickup_location::geometry) AS longitude,
-        ROUND(ST_DistanceSphere(p.pickup_location, ST_SetSRID(ST_MakePoint($1, $2), 4326))::numeric, 2) AS distance_meters
-      FROM pickup_requests p
-      WHERE p.status = 'PENDING'
-        AND ST_DWithin(p.pickup_location::geography, ST_SetSRID(ST_MakePoint($1, $2), 4326)::geography, $3)
-      ORDER BY distance_meters ASC;
-    `;
-    const result = await db.query(query, [lng, lat, radiusMeters]);
+  private static async search(area?:{lat:number;lng:number;radiusMeters:number}) {
+    const result=await db.query(`
+      SELECT p.id,p.waste_type,p.estimated_weight,p.status,p.scheduled_time,p.created_at,
+        p.address_text,p.images,p.notes,coalesce(p.contact_phone,u.phone) user_phone,
+        ST_Y(p.pickup_location) latitude,ST_X(p.pickup_location) longitude,
+        (SELECT json_agg(json_build_object('title',l.title,'quantity',l.quantity,'unit',l.unit,'description',l.description,'clean',l.is_cleaned,'sorted',l.is_sorted)) FROM pickup_request_items i JOIN waste_listings l ON l.id=i.listing_id WHERE i.request_id=p.id) items,
+        ST_Distance(p.pickup_location::geography,ST_SetSRID(ST_MakePoint($1::float8,$2::float8),4326)::geography) distance_meters
+      FROM pickup_requests p JOIN users u ON u.id=p.user_id
+      WHERE p.status='PENDING' AND p.target_partner IS NULL
+        AND ($3::float8 IS NULL OR ST_DWithin(p.pickup_location::geography,ST_SetSRID(ST_MakePoint($1,$2),4326)::geography,$3))
+      ORDER BY distance_meters NULLS LAST,p.created_at DESC,p.id DESC`,[area?.lng??null,area?.lat??null,area?.radiusMeters??null]);
     return result.rows;
   }
 

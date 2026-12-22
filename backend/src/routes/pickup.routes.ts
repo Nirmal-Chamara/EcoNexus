@@ -65,7 +65,7 @@ router.post(
   '/:id/accept',
   authorize('COLLECTOR', 'ADMIN'),
   validateRequest(pickupIdParamSchema),
-  PickupController.acceptPickup
+  (_req,res)=>{res.status(409).json({message:'Both parties must confirm the call in Discussions.'})}
 );
 
 // 6. Collector updates status (e.g., IN_TRANSIT, COMPLETED)

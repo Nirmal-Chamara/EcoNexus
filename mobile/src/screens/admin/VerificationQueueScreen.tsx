@@ -58,7 +58,7 @@ function getStatusStyle(status: VerificationStatus): { bg: string; text: string;
 function getRoleLabel(role: UserRole): string {
   switch (role) {
     case 'COLLECTOR':
-      return 'Hauler / Collector';
+      return 'Collector / Collector';
     case 'RECYCLING_CENTER':
       return 'Recycling Facility';
     default:

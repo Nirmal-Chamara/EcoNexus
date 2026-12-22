@@ -1,3 +1,4 @@
+import type { Partner } from '../components/common/PartnerTools';
 import { RequestCollectionScreen, RequestDetailsScreen } from '../screens/user/WasteRequestScreens';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -11,8 +12,10 @@ export type WasteStackParamList = {
   RequestDetails: { id: string };
   MyListings: undefined;
   Categories: undefined;
-  AddListing: { categoryId?: number; categoryName?: string; photoUri?: string } | undefined;
-  RequestCollection: { listingIds: string[] };
+  AddListing:
+    | { partner?: Partner; categoryId?: number; categoryName?: string; photoUri?: string }
+    | undefined;
+  RequestCollection: { partner?: Partner; listingIds: string[] };
   ListingDetail: { id: string };
   EditListing: { id: string };
 };
@@ -61,7 +64,10 @@ export default function WasteNavigator() {
             initialCategory={route.params?.categoryId}
             onDone={(id, goNext) =>
               goNext
-                ? navigation.replace('RequestCollection', { listingIds: [id] })
+                ? navigation.replace('RequestCollection', {
+                    listingIds: [id],
+                    partner: route.params?.partner,
+                  })
                 : navigation.replace('MyListings')
             }
           />

@@ -1,3 +1,4 @@
+import { Contact, Discussions, discuss, WastePreview } from '../../components/common/PartnerTools';
 import { useRoute, type RouteProp } from '@react-navigation/native';
 import type { CollectorRequestsStackParamList } from '../../navigation/CollectorStackNavigator';
 import React, { useCallback, useState, useRef, useEffect } from 'react';
@@ -23,6 +24,8 @@ import type { PickupRequest } from '../../types/collector';
 
 type Point = { latitude: number; longitude: number };
 type Hub = {
+  phone: string;
+  rates: string;
   id: string;
   name: string;
   address_text?: string;
@@ -35,7 +38,7 @@ const AreaContext = React.createContext<{
   setArea: React.Dispatch<React.SetStateAction<Area>>;
 } | null>(null);
 export function DispatchProvider({ children }: { children: React.ReactNode }) {
-  const [area, setArea] = useState<Area>({ km: 50 });
+  const [area, setArea] = useState<Area>({ km: 10 });
   return <AreaContext.Provider value={{ area, setArea }}>{children}</AreaContext.Provider>;
 }
 export function Action({
@@ -85,11 +88,11 @@ function Job({
     [busy, setBusy] = useState(false);
   const open = job.status === 'PENDING',
     done = ['COMPLETED', 'CANCELLED'].includes(job.status);
-  async function run(fn: () => Promise<unknown>) {
+  async function run(fn: () => Promise<unknown>, discussion = false) {
     setBusy(true);
     try {
       await fn();
-      refresh(open);
+      refresh(discussion);
     } catch (e) {
       Alert.alert('Pickup update failed', errorMessage(e));
       refresh();
@@ -114,13 +117,27 @@ function Job({
       <Text style={s.body}>{job.address_text}</Text>
       {!!job.scheduled_time && <Text>{new Date(job.scheduled_time).toLocaleString()}</Text>}
       {!!job.user_name && <Text>{job.user_name}</Text>}
-      {!!job.notes && <Text>{job.notes}</Text>}
+      <WastePreview value={job} />
+      {open && (
+        <Contact
+          phone={job.user_phone}
+          address={job.address_text}
+          latitude={job.latitude}
+          longitude={job.longitude}
+        />
+      )}
       {!done && !open && (
         <View style={s.row}>
           <Action
             light
             title="Directions"
-            onPress={() => directions(job.latitude!=null&&job.longitude!=null?job.latitude + ',' + job.longitude:job.address_text)}
+            onPress={() =>
+              directions(
+                job.latitude != null && job.longitude != null
+                  ? job.latitude + ',' + job.longitude
+                  : job.address_text
+              )
+            }
           />
           {!!job.user_phone && (
             <Action
@@ -133,14 +150,9 @@ function Job({
       )}
       {open ? (
         <Action
-          title="Accept pickup"
+          title="Discuss with household"
           disabled={busy}
-          onPress={() =>
-            Alert.alert('Accept pickup?', job.address_text, [
-              { text: 'Back' },
-              { text: 'Accept', onPress: () => run(() => pickupService.acceptPickup(job.id)) },
-            ])
-          }
+          onPress={() => run(() => discuss(job.id), true)}
         />
       ) : !done && !job.verified_at ? (
         <>
@@ -176,43 +188,25 @@ function Job({
           <Text style={s.title}>
             {job.delivery_center_id ? 'Awaiting center receipt' : 'Choose a recycling center'}
           </Text>
-          {!hubs.length && <Text>No active centers available.</Text>}
-          {hubs.map((h) => (
-            <View key={h.id} style={{ gap: 6 }}>
-              <Text>
-                {h.name} {h.address_text || ''}
-              </Text>
-              {((h.latitude != null && h.longitude != null) || h.address_text) && (
-                <Action
-                  light
-                  title="Center directions"
-                  onPress={() =>
-                    directions(
-                      h.latitude != null && h.longitude != null
-                        ? h.latitude + ',' + h.longitude
-                        : h.address_text!
-                    )
-                  }
-                />
-              )}
-              <Action
-                disabled={busy || job.delivery_center_id === h.id}
-                title={job.delivery_center_id === h.id ? 'Delivery assigned' : 'Send to ' + h.name}
-                onPress={() =>
-                  Alert.alert('Assign delivery?', h.name, [
-                    { text: 'Back' },
-                    {
-                      text: 'Confirm',
-                      onPress: () =>
-                        run(() =>
-                          apiClient.post('/delivery/' + job.id + '/send', { centerId: h.id })
-                        ),
-                    },
-                  ])
-                }
-              />
-            </View>
-          ))}
+          {!job.delivery_center_id && !hubs.length && (
+            <Text>No centers have published a business location yet.</Text>
+          )}
+          {hubs
+            .filter((h) => !job.delivery_center_id || job.delivery_center_id === h.id)
+            .map((h) => (
+              <View key={h.id} style={{ gap: 8 }}>
+                <Text style={s.title}>{h.name}</Text>
+                <Contact {...h} address={h.address_text} />
+                {!!h.rates && <Text>Indicative rates: {h.rates}</Text>}
+                {!job.delivery_center_id && (
+                  <Action
+                    disabled={busy}
+                    title="Discuss delivery"
+                    onPress={() => run(() => discuss(job.id, h.id), true)}
+                  />
+                )}
+              </View>
+            ))}
         </>
       )}
     </View>
@@ -252,6 +246,10 @@ export default function Dispatch({ mode }: { mode: 'Map' | 'History' | 'Collect'
   useFocusEffect(
     useCallback(() => {
       if (mode !== 'Map') return;
+      if (tab === 'Discussions') {
+        setLoading(false);
+        return;
+      }
       let active = true;
       collectorService
         .getProfile()
@@ -344,10 +342,11 @@ export default function Dispatch({ mode }: { mode: 'Map' | 'History' | 'Collect'
           const filtered = rows.filter(
             (j) =>
               all ||
-              nearby ||
-              (tab === 'Completed'
-                ? j.status === 'COMPLETED'
-                : ['ACCEPTED', 'IN_TRANSIT'].includes(j.status))
+              (nearby && j.distance_meters != null && Number(j.distance_meters) <= km * 1000) ||
+              (!nearby &&
+                (tab === 'Completed'
+                  ? j.status === 'COMPLETED'
+                  : ['ACCEPTED', 'IN_TRANSIT'].includes(j.status)))
           );
           setJobs(filtered);
           setError('');
@@ -397,7 +396,7 @@ export default function Dispatch({ mode }: { mode: 'Map' | 'History' | 'Collect'
       </Text>
       {mode !== 'Map' && mode !== 'History' && (
         <View style={s.row}>
-          {['All', 'Nearby', 'Assigned'].map((t) => (
+          {['All', 'Nearby', 'Assigned', 'Discussions'].map((t) => (
             <Action
               key={t}
               title={t}
@@ -412,6 +411,7 @@ export default function Dispatch({ mode }: { mode: 'Map' | 'History' | 'Collect'
           ))}
         </View>
       )}
+
       {all && (
         <View style={{ gap: 8 }}>
           <TextInput
@@ -430,12 +430,15 @@ export default function Dispatch({ mode }: { mode: 'Map' | 'History' | 'Collect'
       {nearby && (
         <>
           <Text style={s.body}>
+            Only pinned pickups within {km} km. Address-only requests are in All.
+          </Text>
+          <Text style={s.body}>
             {point
               ? area.source + ' · ' + point.latitude.toFixed(4) + ', ' + point.longitude.toFixed(4)
               : 'Choose a search point'}{' '}
           </Text>
           <View style={s.row}>
-            {[15, 50, 100, 250, 500].map((n) => (
+            {[0.5, 1, 2, 5, 10, 15, 25, 50, 100, 250, 500].map((n) => (
               <Action
                 key={n}
                 title={n + ' km'}
@@ -449,11 +452,12 @@ export default function Dispatch({ mode }: { mode: 'Map' | 'History' | 'Collect'
           {mode === 'Map' && (
             <View style={s.card}>
               <Text style={s.title}>
-                Household visibility
+                Live GPS availability
                 {available === undefined ? '' : available ? ' / Online' : ' / Offline'}
               </Text>
               <Text style={s.body}>
-                Going online uses your current GPS position so nearby households can find you.
+                Going online updates your GPS position. Publish a business location in Profile to
+                appear on the household map.
               </Text>
               <View style={s.row}>
                 <Action
@@ -492,14 +496,25 @@ export default function Dispatch({ mode }: { mode: 'Map' | 'History' | 'Collect'
                   {point && <SafeMarker coordinate={point} title="Search point" pinColor="blue" />}
                   {!loading &&
                     !error &&
-                    jobs.map((j) => (
-                      <SafeMarker
-                        key={j.id}
-                        coordinate={{ latitude: j.latitude, longitude: j.longitude }}
-                        title={j.waste_type + ' #' + j.id.slice(0, 8).toUpperCase()}
-                        description={j.address_text}
-                      />
-                    ))}
+                    jobs
+                      .filter(
+                        (j, i) =>
+                          jobs.findIndex(
+                            (k) => k.latitude === j.latitude && k.longitude === j.longitude
+                          ) === i
+                      )
+                      .map((j) => (
+                        <SafeMarker
+                          key={j.id}
+                          coordinate={{ latitude: j.latitude, longitude: j.longitude }}
+                          title={
+                            jobs.filter(
+                              (k) => k.latitude === j.latitude && k.longitude === j.longitude
+                            ).length + ' pickup(s) here'
+                          }
+                          description={j.address_text}
+                        />
+                      ))}
                 </SafeMapView>
               </View>
             </>
@@ -508,7 +523,9 @@ export default function Dispatch({ mode }: { mode: 'Map' | 'History' | 'Collect'
           )}
         </>
       )}
-      {loading ? (
+      {tab === 'Discussions' ? (
+        <Discussions revision={tick} onChange={refresh} />
+      ) : loading ? (
         <Text>Loading pickups...</Text>
       ) : error ? (
         <View style={s.card}>
@@ -540,7 +557,7 @@ export default function Dispatch({ mode }: { mode: 'Map' | 'History' | 'Collect'
                 job={j}
                 hubs={hubs}
                 refresh={(claimed) => {
-                  if (claimed && mode !== 'Map') setTab('Assigned');
+                  if (claimed && mode === 'Collect') setTab('Discussions');
                   refresh();
                 }}
               />

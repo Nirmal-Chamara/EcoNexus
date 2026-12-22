@@ -1,3 +1,4 @@
+import { Contact, Discussions } from '../../components/common/PartnerTools';
 import CurrentLocation from '../../components/common/CurrentLocation';
 import { userService } from '../../services/user.service';
 import { useCallback, useState, useEffect, useRef } from 'react';
@@ -39,7 +40,10 @@ export function RequestCollectionScreen({
   route,
   navigation,
 }: NativeStackScreenProps<WasteStackParamList, 'RequestCollection'>) {
-  const { listingIds } = route.params;
+  const { listingIds, partner } = route.params;
+  const [dropoff, setDropoff] = useState(partner?.role === 'RECYCLING_CENTER');
+  const [phone, setPhone] = useState('');
+  const contact = phone.replace(/[\s()-]/g, '');
   const [address, setAddress] = useState('');
   const [saved, setSaved] = useState('');
   const edited = useRef(false);
@@ -50,6 +54,7 @@ export function RequestCollectionScreen({
       .then((profile) => {
         if (!active) return;
         const value = profile.address_text || '';
+        setPhone((old) => old || profile.phone || '');
         setSaved(value);
         if (!edited.current) setAddress(value);
       })
@@ -102,10 +107,14 @@ export function RequestCollectionScreen({
     try {
       const result = await apiClient.post('/waste/requests', {
         listingIds,
-        pickupAddress: address.trim(),
+        pickupAddress: dropoff && partner ? partner.address : address.trim(),
+        contactPhone: contact,
+        transport: dropoff ? 'dropoff' : 'pickup',
+        dispatchMode: partner ? 'specific' : 'smart',
+        preferredCollectorId: partner?.id,
         pickupDate: date,
         timeSlot: slot,
-        ...pin,
+        ...(!dropoff ? pin : {}),
       });
       navigation.replace('RequestDetails', { id: result.data.data.id });
     } catch (e) {
@@ -121,120 +130,151 @@ export function RequestCollectionScreen({
       contentContainerStyle={styles.page}
       keyboardShouldPersistTaps="handled"
     >
-      <AppText variant="title">Schedule pickup</AppText>
+      <AppText variant="title">{dropoff ? 'Schedule drop-off' : 'Schedule pickup'}</AppText>
+      {partner && (
+        <Card>
+          <AppText variant="section">{partner.name}</AppText>
+          <Contact {...partner} />
+          {partner.role === 'RECYCLING_CENTER' && partner.offers_pickup && (
+            <Button
+              label={dropoff ? 'Switch to center pickup' : 'Switch to drop-off'}
+              variant="soft"
+              onPress={() => setDropoff(!dropoff)}
+            />
+          )}
+        </Card>
+      )}
+      <AppText variant="label">Phone for agreement</AppText>
+      <TextInput
+        style={styles.field}
+        keyboardType="phone-pad"
+        value={phone}
+        onChangeText={setPhone}
+        placeholder="Your contact number"
+      />
+      <AppText>
+        {partner
+          ? 'Only the chosen partner receives this request.'
+          : 'Active collectors can review your pickup address, phone, photos and materials. For a private request, choose a partner in Explore.'}{' '}
+        Both sides must confirm the phone agreement.
+      </AppText>
       <AppText>
         {listingIds.length} {listingIds.length === 1 ? 'listing' : 'listings'} selected
       </AppText>
-      <AppText variant="label">Pickup address</AppText>
-      <TextInput
-        style={styles.field}
-        placeholder="House number, street and town"
-        placeholderTextColor={colors.textMuted}
-        value={address}
-        onChangeText={(text) => {
-          edited.current = true;
-          setAddress(text);
-          setPin(undefined);
-        }}
-        maxLength={300}
-      />
-      {!!saved && (
-        <Button
-          variant="soft"
-          label={address === saved ? 'Use another address' : 'Use saved address'}
-          onPress={() => {
-            edited.current = true;
-            setAddress(address === saved ? '' : saved);
-            setPin(undefined);
-            setLocationHint('');
-          }}
-        />
-      )}
-      <AppText variant="label">Pickup point (optional)</AppText>
-      <AppText>
-        Without a pin, collectors can find this request under All by searching your address.
-      </AppText>
-      <Button
-        variant="soft"
-        disabled={busy || address.trim().length < 5}
-        label="Find address on map"
-        onPress={locateAddress}
-      />
-      <CurrentLocation
-        disabled={busy}
-        allowPinOnly
-        onUse={(value, point) => {
-          if (value) {
-            edited.current = true;
-            setAddress(value);
-          }
-          placePin(point);
-          setShowMap(true);
-          setLocationHint('Check the address and pin before requesting collection.');
-        }}
-      />
-      <View style={styles.options}>
-        {pin && (
-          <Button
-            label="Remove pin"
-            variant="linkText"
-            onPress={() => {
+      {!dropoff && (
+        <>
+          <AppText variant="label">Pickup address</AppText>
+          <TextInput
+            style={styles.field}
+            placeholder="House number, street and town"
+            placeholderTextColor={colors.textMuted}
+            value={address}
+            onChangeText={(text) => {
+              edited.current = true;
+              setAddress(text);
               setPin(undefined);
-              setLocationHint('');
+            }}
+            maxLength={300}
+          />
+          {!!saved && (
+            <Button
+              variant="soft"
+              label={address === saved ? 'Use another address' : 'Use saved address'}
+              onPress={() => {
+                edited.current = true;
+                setAddress(address === saved ? '' : saved);
+                setPin(undefined);
+                setLocationHint('');
+              }}
+            />
+          )}
+          <AppText variant="label">Pickup point (optional)</AppText>
+          <AppText>
+            Without a pin, collectors can find this request under All by searching your address.
+          </AppText>
+          <Button
+            variant="soft"
+            disabled={busy || address.trim().length < 5}
+            label="Find address on map"
+            onPress={locateAddress}
+          />
+          <CurrentLocation
+            disabled={busy}
+            allowPinOnly
+            onUse={(value, point) => {
+              if (value) {
+                edited.current = true;
+                setAddress(value);
+              }
+              placePin(point);
+              setShowMap(true);
+              setLocationHint('Check the address and pin before requesting collection.');
             }}
           />
-        )}
-        {!showMap && (
-          <Button variant="linkText" label="Pick on map" onPress={() => setShowMap(true)} />
-        )}
-      </View>
-      {!!locationHint && <AppText variant="muted">{locationHint}</AppText>}
-      {showMap && (
-        <>
-          <AppText>
-            {pin
-              ? 'Drag the map to explore. Tap anywhere or hold and drag the pin to move it.'
-              : 'Zoom in and tap your pickup point.'}
-          </AppText>
-          <View
-            onTouchStart={() => setTouchingMap(true)}
-            onTouchEnd={(event) => {
-              if (event.nativeEvent.touches.length === 0) setTouchingMap(false);
-            }}
-            onTouchCancel={() => setTouchingMap(false)}
-          >
-            <SafeMapView
-              scrollEnabled
-              zoomEnabled
-              key={mapKey}
-              style={styles.map}
-              initialRegion={{
-                latitude: pin?.pickupLat ?? 7.87,
-                longitude: pin?.pickupLng ?? 80.77,
-                latitudeDelta: pin ? 0.012 : 6,
-                longitudeDelta: pin ? 0.012 : 6,
-              }}
-              onPress={({ nativeEvent: { coordinate } }) => {
-                setLocationHint('');
-                setPin({ pickupLat: coordinate.latitude, pickupLng: coordinate.longitude });
-              }}
-            >
-              {pin && (
-                <SafeMarker
-                  draggable
-                  onDragEnd={({ nativeEvent: { coordinate } }) => {
+          <View style={styles.options}>
+            {pin && (
+              <Button
+                label="Remove pin"
+                variant="linkText"
+                onPress={() => {
+                  setPin(undefined);
+                  setLocationHint('');
+                }}
+              />
+            )}
+            {!showMap && (
+              <Button variant="linkText" label="Pick on map" onPress={() => setShowMap(true)} />
+            )}
+          </View>
+          {!!locationHint && <AppText variant="muted">{locationHint}</AppText>}
+          {showMap && (
+            <>
+              <AppText>
+                {pin
+                  ? 'Drag the map to explore. Tap anywhere or hold and drag the pin to move it.'
+                  : 'Zoom in and tap your pickup point.'}
+              </AppText>
+              <View
+                onTouchStart={() => setTouchingMap(true)}
+                onTouchEnd={(event) => {
+                  if (event.nativeEvent.touches.length === 0) setTouchingMap(false);
+                }}
+                onTouchCancel={() => setTouchingMap(false)}
+              >
+                <SafeMapView
+                  scrollEnabled
+                  zoomEnabled
+                  key={mapKey}
+                  style={styles.map}
+                  initialRegion={{
+                    latitude: pin?.pickupLat ?? 7.87,
+                    longitude: pin?.pickupLng ?? 80.77,
+                    latitudeDelta: pin ? 0.012 : 6,
+                    longitudeDelta: pin ? 0.012 : 6,
+                  }}
+                  onPress={({ nativeEvent: { coordinate } }) => {
                     setLocationHint('');
                     setPin({ pickupLat: coordinate.latitude, pickupLng: coordinate.longitude });
-                    setTouchingMap(false);
                   }}
-                  coordinate={{ latitude: pin.pickupLat, longitude: pin.pickupLng }}
-                />
-              )}
-            </SafeMapView>
-          </View>
+                >
+                  {pin && (
+                    <SafeMarker
+                      draggable
+                      onDragEnd={({ nativeEvent: { coordinate } }) => {
+                        setLocationHint('');
+                        setPin({ pickupLat: coordinate.latitude, pickupLng: coordinate.longitude });
+                        setTouchingMap(false);
+                      }}
+                      coordinate={{ latitude: pin.pickupLat, longitude: pin.pickupLng }}
+                    />
+                  )}
+                </SafeMapView>
+              </View>
+            </>
+          )}
         </>
       )}
-      <AppText variant="label">Pickup date (YYYY-MM-DD)</AppText>
+      <AppText variant="label">{dropoff ? 'Drop-off' : 'Pickup'} date (YYYY-MM-DD)</AppText>
       <TextInput style={styles.field} value={date} onChangeText={setDate} maxLength={10} />
       <AppText variant="label">Time slot</AppText>
       <View style={styles.options}>
@@ -248,11 +288,12 @@ export function RequestCollectionScreen({
         ))}
       </View>
       <Button
-        label="Request collection"
+        label={dropoff ? 'Request drop-off' : 'Request collection'}
         loading={busy}
         disabled={
           busy ||
-          address.trim().length < 5 ||
+          !/^\+?[0-9]{9,15}$/.test(contact) ||
+          (!dropoff && address.trim().length < 5) ||
           !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
           date < localDate(0)
         }
@@ -326,7 +367,7 @@ export function RequestDetailsScreen({
             </AppText>
             <AppText>{pickup.pickup_address}</AppText>
             {!!pickup.collector_name && pickup.status !== 'cancelled' && (
-              <AppText>Collector: {pickup.collector_name}</AppText>
+              <AppText>Partner: {pickup.collector_name}</AppText>
             )}
             {!!pickup.verification_pin && (
               <>
@@ -335,6 +376,9 @@ export function RequestDetailsScreen({
               </>
             )}
           </Card>
+          {!['completed', 'cancelled'].includes(pickup.status) && (
+            <Discussions request={pickup.id} onChange={() => setRefresh((n) => n + 1)} />
+          )}
           {pickup.items.map((item) => (
             <AppText key={item.id}>
               {item.title} · {item.quantity} {item.unit}

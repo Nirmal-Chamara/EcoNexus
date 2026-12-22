@@ -33,6 +33,8 @@ export const requestRules = [
     .custom((v) => String(v).slice(0, 10) >= todayLocal())
     .withMessage("must be today or later"),
   body("timeSlot").isIn(["morning", "afternoon", "evening"]),
+  body("transport").optional().isIn(["pickup","dropoff"]),
+  body("contactPhone").optional().matches(/^\+?[0-9]{9,15}$/),
   body("dispatchMode").optional().isIn(["smart", "specific"]),
   body("preferredCollectorId").optional({ values: "null" }).isUUID(),
   body("dispatchMode")

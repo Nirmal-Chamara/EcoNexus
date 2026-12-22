@@ -234,7 +234,7 @@ export default function DashboardScreen({ navigation }: Props) {
               style={styles.between}
             >
               <Text style={styles.link}>Active pickups ({active.length})</Text>
-              <Text style={styles.link}>{next.phone ? 'Contact hauler' : 'View all'} &gt;</Text>
+              <Text style={styles.link}>{next.phone ? 'Contact partner' : 'View all'} &gt;</Text>
             </Pressable>
           )}
           <View style={styles.row}>

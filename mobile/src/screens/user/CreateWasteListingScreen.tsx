@@ -455,8 +455,8 @@ export default function CreateWasteListingScreen({ onDone }: CreateWasteListingS
               </Text>
               <Text style={styles.rewardPromoSubtitle}>
                 {isBundle
-                  ? 'Multi-Stream Eco-Hauler: Collects all pre-sorted items in 1 stop'
-                  : 'Direct Hauler Dispatch: Matched with certified material collector'}
+                  ? 'Multi-Stream Eco-Collector: Collects all pre-sorted items in 1 stop'
+                  : 'Direct Collector Dispatch: Matched with certified material collector'}
               </Text>
             </View>
             <View style={styles.liveTag}>
@@ -518,7 +518,7 @@ export default function CreateWasteListingScreen({ onDone }: CreateWasteListingS
 
             <Text style={styles.modalTitle}>Pickup Request Placed! 🎉</Text>
             <Text style={styles.modalSubtitle}>
-              Your order has been recorded in the circular network. Nearby verified eco-haulers have been notified.
+              Your order has been recorded in the circular network. Nearby verified eco-collectors have been notified.
             </Text>
 
             {/* Order Manifest Summary */}

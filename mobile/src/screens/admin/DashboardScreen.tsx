@@ -271,7 +271,7 @@ export default function DashboardScreen() {
               <Text style={styles.pillGreenText}>{data.metrics.onDutyHaulers} On-Duty</Text>
             </View>
           </View>
-          <Text style={styles.metricValue}>{data.metrics.haulerCount} HAULERS</Text>
+          <Text style={styles.metricValue}>{data.metrics.haulerCount} COLLECTORS</Text>
           <Text style={styles.metricSubtext}>72 Registered Total</Text>
         </View>
 

@@ -1,3 +1,4 @@
+import { Discussions } from '../../components/common/PartnerTools';
 import React, { useCallback, useState } from 'react';
 import { Alert, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
 import { useFocusEffect, useNavigation, NavigationProp } from '@react-navigation/native';
@@ -156,6 +157,7 @@ export default function CenterBoard({ mode }: { mode: 'Operations' | 'Incoming' 
           )}
           {mode === 'Incoming' && (
             <>
+              <Discussions center revision={tick} onChange={reload} />
               <Text style={s.title}>Awaiting receipt ({incoming.length})</Text>
               {incoming.map((d) => (
                 <Receive key={d.id} d={d} reload={reload} />

@@ -42,6 +42,8 @@ export interface RequestInput {
   timeSlot: "morning" | "afternoon" | "evening";
   dispatchMode?: "smart" | "specific";
   preferredCollectorId?: string | null;
+  transport?: 'pickup'|'dropoff';
+  contactPhone?:string;
   notes?: string | null;
 }
 
@@ -268,7 +270,7 @@ export async function getRequestById(id: string, userId: string) {
 
 async function readRequest(db: Pick<PoolClient, "query">, id: string, userId: string) {
   const head = await db.query(
-    `SELECT ${PICKUP_FIELDS}, r.notes, r.updated_at, CASE WHEN r.status='ACCEPTED' OR (r.status='IN_TRANSIT' AND r.verified_at IS NULL) THEN r.verification_pin END AS verification_pin,
+    `SELECT ${PICKUP_FIELDS}, r.notes,r.transport,r.updated_at, CASE WHEN r.status='ACCEPTED' OR (r.status='IN_TRANSIT' AND r.verified_at IS NULL) THEN r.verification_pin END AS verification_pin,
             (SELECT u.name FROM pickup_allocations a JOIN users u ON u.id=a.collector_id WHERE a.pickup_request_id=r.id AND a.status IN ('ACCEPTED','IN_TRANSIT','COMPLETED') ORDER BY a.assigned_at DESC LIMIT 1) AS collector_name,
             (SELECT collector_id FROM pickup_allocations
              WHERE pickup_request_id = r.id ORDER BY assigned_at DESC LIMIT 1) AS collector_id,
@@ -338,9 +340,7 @@ export async function createRequest(userId: string, d: RequestInput) {
   if ((d.pickupLat == null) !== (d.pickupLng == null)) {
     throw new AppError(400, "Confirm the pickup location before submitting.", "LOCATION_REQUIRED");
   }
-  if (d.dispatchMode === "specific") {
-    throw new AppError(400, "Direct collector selection is unavailable.", "UNSUPPORTED_DISPATCH");
-  }
+  if ((d.dispatchMode === 'specific'||d.transport==='dropoff')&&!d.preferredCollectorId)throw new AppError(400,'Choose a partner first.');
   const ids = [...new Set(d.listingIds)];
   const client = await pool.connect();
   try {
@@ -377,6 +377,18 @@ export async function createRequest(userId: string, d: RequestInput) {
       [userId, d.pickupAddress, d.pickupLat, d.pickupLng, d.pickupDate, slotTime, d.notes ?? null, ids]
     );
     const requestId: string = r.rows[0].id;
+    const target=d.preferredCollectorId||null;
+    const transport=d.transport||'pickup';
+    const contact=d.contactPhone || (await client.query('SELECT phone FROM users WHERE id=$1',[userId])).rows[0]?.phone;
+    if(!contact)throw new AppError(400,'Enter a contact number for the call.');
+    if(target){
+      const match=await client.query(`SELECT u.role,d.offers_pickup,d.address,d.location FROM users u JOIN partner_directory d ON d.user_id=u.id WHERE u.id=$1 AND u.status='ACTIVE' AND d.published AND u.role IN ('COLLECTOR','RECYCLING_CENTER') FOR SHARE`,[target]);
+      const partner=match.rows[0];
+      if(!partner||(transport==='dropoff'?partner.role!=='RECYCLING_CENTER':!partner.offers_pickup))throw new AppError(409,'This partner is unavailable for the chosen transport.');
+      if(transport==='dropoff')await client.query('UPDATE pickup_requests SET address_text=d.address,pickup_location=d.location FROM partner_directory d WHERE pickup_requests.id=$1 AND d.user_id=$2',[requestId,target]);
+      await client.query("INSERT INTO pickup_agreements(request_id,stage,requester,partner) VALUES($1,'collection',$2,$3)",[requestId,userId,target]);
+    }
+    await client.query('UPDATE pickup_requests SET target_partner=$2,transport=$3,contact_phone=$4 WHERE id=$1',[requestId,target,transport,contact]);
 
     await client.query(
       `INSERT INTO pickup_request_items (request_id, listing_id)

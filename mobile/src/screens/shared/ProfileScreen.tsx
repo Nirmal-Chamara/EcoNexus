@@ -1,3 +1,4 @@
+import { PartnerSettings } from '../../components/common/PartnerTools';
 import CurrentLocation from '../../components/common/CurrentLocation';
 import React, { useCallback, useState } from 'react';
 import {
@@ -198,6 +199,7 @@ export default function ProfileScreen() {
             )}
           </>
         )}
+        {(role === 'COLLECTOR' || role === 'RECYCLING_CENTER') && <PartnerSettings />}
         {role === 'COLLECTOR' && (
           <View style={s.card}>
             <Text style={s.title}>Collection operations</Text>

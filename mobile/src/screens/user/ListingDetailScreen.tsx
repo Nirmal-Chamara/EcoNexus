@@ -175,7 +175,7 @@ export default function ListingDetailScreen({ id, onRequest, onEdit, onTrack, on
       )}
       {(item.status === 'requested' || item.status === 'scheduled') && !!requestId && (
         <Button
-          label={item.status === 'scheduled' ? 'Track Live Hauler' : 'View Request'}
+          label={item.status === 'scheduled' ? 'Track pickup' : 'View Request'}
           icon="navigate-outline"
           onPress={() => onTrack(requestId)}
         />
