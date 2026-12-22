@@ -141,7 +141,7 @@ export class CollectorModel {
         ST_Y(p.pickup_location::geometry) AS latitude,
         ST_X(p.pickup_location::geometry) AS longitude,
         a.id AS allocation_id, a.assigned_at, a.completed_at,
-        u.name AS user_name, u.phone AS user_phone, u.email AS user_email
+        u.name AS user_name, coalesce(p.contact_phone,u.phone) AS user_phone, u.email AS user_email
       FROM pickup_allocations a
       JOIN pickup_requests p ON a.pickup_request_id = p.id
       JOIN users u ON p.user_id = u.id

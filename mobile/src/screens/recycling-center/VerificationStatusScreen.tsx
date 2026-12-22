@@ -218,7 +218,7 @@ export default function VerificationStatusScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F8FAF9',
+    backgroundColor: '#F1FAF6',
   },
   header: {
     flexDirection: 'row',

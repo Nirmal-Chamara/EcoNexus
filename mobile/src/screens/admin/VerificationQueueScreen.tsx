@@ -58,7 +58,7 @@ function getStatusStyle(status: VerificationStatus): { bg: string; text: string;
 function getRoleLabel(role: UserRole): string {
   switch (role) {
     case 'COLLECTOR':
-      return 'Hauler / Collector';
+      return 'Collector / Collector';
     case 'RECYCLING_CENTER':
       return 'Recycling Facility';
     default:
@@ -414,7 +414,7 @@ export default function VerificationQueueScreen() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: '#F8FAF9',
+    backgroundColor: '#F1FAF6',
   },
 
   // Header
@@ -427,7 +427,7 @@ const styles = StyleSheet.create({
     paddingBottom: 12,
     borderBottomWidth: 1,
     borderBottomColor: '#E2E8F0',
-    backgroundColor: '#F8FAF9',
+    backgroundColor: '#F1FAF6',
   },
   headerLeft: {
     flexDirection: 'row',

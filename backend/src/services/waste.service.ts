@@ -20,6 +20,7 @@ export interface PhotoInput {
 
 export interface ListingInput {
   categoryId: number;
+  categoryIds?: number[];
   title?: string;
   description?: string | null;
   quantity: number;
@@ -41,12 +42,14 @@ export interface RequestInput {
   timeSlot: "morning" | "afternoon" | "evening";
   dispatchMode?: "smart" | "specific";
   preferredCollectorId?: string | null;
+  transport?: 'pickup'|'dropoff';
+  contactPhone?:string;
   notes?: string | null;
 }
 
 // ---------- Reward estimate ----------
 // PLACEHOLDER until the rewards module provides the real numbers.
-const POINTS_PER_KG = 15;
+const POINTS_PER_KG = 30;
 const VALUE_PER_POINT = 0.033;
 
 export function estimateReward(kg: number) {
@@ -74,7 +77,8 @@ const LISTING_SELECT = `
   SELECT l.id, l.listing_code, l.title, l.description, l.quantity, l.unit,
          l.condition, l.container_size, l.is_cleaned, l.is_sorted, l.pathway,
          l.status, l.created_at, l.updated_at,
-         c.id AS category_id, c.name AS category_name,
+         c.id AS category_id, ARRAY[l.category_id] || ARRAY(SELECT category_id FROM waste_listing_extra_categories WHERE listing_id=l.id ORDER BY category_id) AS category_ids,
+         (SELECT string_agg(w.name, ', ' ORDER BY w.name) FROM listing_materials lm JOIN waste_categories w ON w.id=lm.category_id WHERE lm.listing_id=l.id) AS category_name,
           (SELECT it.request_id
             FROM pickup_request_items it
             JOIN pickup_requests pr ON pr.id = it.request_id
@@ -90,13 +94,23 @@ const LISTING_SELECT = `
   LEFT JOIN waste_images i ON i.listing_id = l.id
 `;
 
-async function categoryNameOrFail(client: PoolClient, categoryId: number): Promise<string> {
-  const r = await client.query(
-    "SELECT name FROM waste_categories WHERE id = $1 AND is_active = TRUE",
-    [categoryId]
+async function saveExtraCategories(client:PoolClient,id:string,d:ListingInput){
+  if(!d.categoryIds)return;
+  await client.query('DELETE FROM waste_listing_extra_categories WHERE listing_id=$1',[id]);
+  const extras=[...new Set(d.categoryIds)].filter(n=>n!==d.categoryId);
+  if(!extras.length)return;
+  const result=await client.query('INSERT INTO waste_listing_extra_categories(listing_id,category_id) SELECT $1,id FROM waste_categories WHERE id=ANY($2::int[]) AND is_active',[id,extras]);
+  if(result.rowCount!==extras.length)throw new AppError(400,'Choose valid materials.');
+}
+
+async function categoryNameOrFail(client: PoolClient, input: ListingInput): Promise<string> {
+  const ids = [...new Set([input.categoryId, ...(input.categoryIds ?? [])])];
+  const result = await client.query(
+    "SELECT name FROM waste_categories WHERE id=ANY($1::int[]) AND is_active ORDER BY name",
+    [ids]
   );
-  if (r.rowCount === 0) throw new AppError(400, "Invalid category", "INVALID_CATEGORY");
-  return r.rows[0].name;
+  if (result.rowCount !== ids.length) throw new AppError(400, "Invalid category", "INVALID_CATEGORY");
+  return result.rows.map(row => row.name).join(", ");
 }
 
 // The design has no title field, so one is generated: "Clean Plastic", "Glass", ...
@@ -117,7 +131,7 @@ export async function createListing(userId: string, d: ListingInput) {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
-    const categoryName = await categoryNameOrFail(client, d.categoryId);
+    const categoryName = await categoryNameOrFail(client, d);
     const cleaned = !!d.isCleaned;
     const r = await client.query(
       `INSERT INTO waste_listings
@@ -132,6 +146,7 @@ export async function createListing(userId: string, d: ListingInput) {
       ]
     );
     const id: string = r.rows[0].id;
+    await saveExtraCategories(client,id,d);
     await insertPhotos(client, id, d.photos);
     const listing = await readListing(client, id, userId);
     if (!listing) throw new Error("Saved listing could not be read");
@@ -194,7 +209,7 @@ export async function updateListing(id: string, userId: string, d: ListingInput)
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
-    const categoryName = await categoryNameOrFail(client, d.categoryId);
+    const categoryName = await categoryNameOrFail(client, d);
     const cleaned = !!d.isCleaned;
     const r = await client.query(
       `UPDATE waste_listings
@@ -214,6 +229,7 @@ export async function updateListing(id: string, userId: string, d: ListingInput)
       await client.query("ROLLBACK");
       return null;
     }
+    await saveExtraCategories(client,id,d);
     if (d.photos) {
       await client.query("DELETE FROM waste_images WHERE listing_id = $1", [id]);
       await insertPhotos(client, id, d.photos);
@@ -254,7 +270,7 @@ export async function getRequestById(id: string, userId: string) {
 
 async function readRequest(db: Pick<PoolClient, "query">, id: string, userId: string) {
   const head = await db.query(
-    `SELECT ${PICKUP_FIELDS}, r.notes, r.updated_at, CASE WHEN r.status='ACCEPTED' OR (r.status='IN_TRANSIT' AND r.verified_at IS NULL) THEN r.verification_pin END AS verification_pin,
+    `SELECT ${PICKUP_FIELDS}, r.notes,r.transport,r.updated_at, CASE WHEN r.status='ACCEPTED' OR (r.status='IN_TRANSIT' AND r.verified_at IS NULL) THEN r.verification_pin END AS verification_pin,
             (SELECT u.name FROM pickup_allocations a JOIN users u ON u.id=a.collector_id WHERE a.pickup_request_id=r.id AND a.status IN ('ACCEPTED','IN_TRANSIT','COMPLETED') ORDER BY a.assigned_at DESC LIMIT 1) AS collector_name,
             (SELECT collector_id FROM pickup_allocations
              WHERE pickup_request_id = r.id ORDER BY assigned_at DESC LIMIT 1) AS collector_id,
@@ -270,7 +286,7 @@ async function readRequest(db: Pick<PoolClient, "query">, id: string, userId: st
   const [items, events] = await Promise.all([
     db.query(
       `SELECT l.id, l.listing_code, l.title, l.quantity, l.unit, l.is_cleaned, l.is_sorted,
-              c.name AS category_name,
+              (SELECT string_agg(w.name, ', ' ORDER BY w.name) FROM listing_materials lm JOIN waste_categories w ON w.id=lm.category_id WHERE lm.listing_id=l.id) AS category_name,
               (SELECT image_url FROM waste_images i
                 WHERE i.listing_id = l.id ORDER BY i.id LIMIT 1) AS image
        FROM pickup_request_items it
@@ -321,12 +337,10 @@ export async function getMyRequests(userId: string) {
 
 // One request can cover several of the user's active listings.
 export async function createRequest(userId: string, d: RequestInput) {
-  if (d.pickupLat == null || d.pickupLng == null) {
+  if ((d.pickupLat == null) !== (d.pickupLng == null)) {
     throw new AppError(400, "Confirm the pickup location before submitting.", "LOCATION_REQUIRED");
   }
-  if (d.dispatchMode === "specific") {
-    throw new AppError(400, "Direct collector selection is unavailable.", "UNSUPPORTED_DISPATCH");
-  }
+  if ((d.dispatchMode === 'specific'||d.transport==='dropoff')&&!d.preferredCollectorId)throw new AppError(400,'Choose a partner first.');
   const ids = [...new Set(d.listingIds)];
   const client = await pool.connect();
   try {
@@ -352,9 +366,9 @@ export async function createRequest(userId: string, d: RequestInput) {
       `INSERT INTO pickup_requests
          (user_id, address_text, pickup_location, scheduled_time, notes,
           waste_type, estimated_weight, images)
-       SELECT $1, $2, ST_SetSRID(ST_MakePoint($4::float8, $3::float8), 4326),
+       SELECT $1, $2, CASE WHEN $3::float8 IS NULL THEN NULL ELSE ST_SetSRID(ST_MakePoint($4::float8, $3::float8), 4326) END,
               ($5::date + $6::time) AT TIME ZONE 'Asia/Colombo', $7,
-              CASE WHEN COUNT(DISTINCT c.id) = 1 THEN UPPER(MIN(c.name)) ELSE 'MIXED' END,
+              CASE WHEN COUNT(DISTINCT c.id) = 1 AND NOT EXISTS (SELECT 1 FROM waste_listing_extra_categories WHERE listing_id=ANY($8::uuid[])) THEN UPPER(MIN(c.name)) ELSE 'MIXED' END,
               SUM(l.quantity) FILTER (WHERE l.unit = 'kg'),
               ARRAY(SELECT image_url FROM waste_images WHERE listing_id = ANY($8::uuid[]) ORDER BY id)
        FROM waste_listings l JOIN waste_categories c ON c.id = l.category_id
@@ -363,6 +377,18 @@ export async function createRequest(userId: string, d: RequestInput) {
       [userId, d.pickupAddress, d.pickupLat, d.pickupLng, d.pickupDate, slotTime, d.notes ?? null, ids]
     );
     const requestId: string = r.rows[0].id;
+    const target=d.preferredCollectorId||null;
+    const transport=d.transport||'pickup';
+    const contact=d.contactPhone || (await client.query('SELECT phone FROM users WHERE id=$1',[userId])).rows[0]?.phone;
+    if(!contact)throw new AppError(400,'Enter a contact number for the call.');
+    if(target){
+      const match=await client.query(`SELECT u.role,d.offers_pickup,d.address,d.location FROM users u JOIN partner_directory d ON d.user_id=u.id WHERE u.id=$1 AND u.status='ACTIVE' AND d.published AND u.role IN ('COLLECTOR','RECYCLING_CENTER') FOR SHARE`,[target]);
+      const partner=match.rows[0];
+      if(!partner||(transport==='dropoff'?partner.role!=='RECYCLING_CENTER':!partner.offers_pickup))throw new AppError(409,'This partner is unavailable for the chosen transport.');
+      if(transport==='dropoff')await client.query('UPDATE pickup_requests SET address_text=d.address,pickup_location=d.location FROM partner_directory d WHERE pickup_requests.id=$1 AND d.user_id=$2',[requestId,target]);
+      await client.query("INSERT INTO pickup_agreements(request_id,stage,requester,partner) VALUES($1,'collection',$2,$3)",[requestId,userId,target]);
+    }
+    await client.query('UPDATE pickup_requests SET target_partner=$2,transport=$3,contact_phone=$4 WHERE id=$1',[requestId,target,transport,contact]);
 
     await client.query(
       `INSERT INTO pickup_request_items (request_id, listing_id)

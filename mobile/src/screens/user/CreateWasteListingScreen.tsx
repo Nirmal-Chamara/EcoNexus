@@ -455,8 +455,8 @@ export default function CreateWasteListingScreen({ onDone }: CreateWasteListingS
               </Text>
               <Text style={styles.rewardPromoSubtitle}>
                 {isBundle
-                  ? 'Multi-Stream Eco-Hauler: Collects all pre-sorted items in 1 stop'
-                  : 'Direct Hauler Dispatch: Matched with certified material collector'}
+                  ? 'Multi-Stream Eco-Collector: Collects all pre-sorted items in 1 stop'
+                  : 'Direct Collector Dispatch: Matched with certified material collector'}
               </Text>
             </View>
             <View style={styles.liveTag}>
@@ -518,7 +518,7 @@ export default function CreateWasteListingScreen({ onDone }: CreateWasteListingS
 
             <Text style={styles.modalTitle}>Pickup Request Placed! 🎉</Text>
             <Text style={styles.modalSubtitle}>
-              Your order has been recorded in the circular network. Nearby verified eco-haulers have been notified.
+              Your order has been recorded in the circular network. Nearby verified eco-collectors have been notified.
             </Text>
 
             {/* Order Manifest Summary */}
@@ -578,7 +578,7 @@ export default function CreateWasteListingScreen({ onDone }: CreateWasteListingS
 const styles = StyleSheet.create({
   rootContainer: {
     flex: 1,
-    backgroundColor: '#F8FAF9',
+    backgroundColor: '#F1FAF6',
     position: 'relative',
   },
   container: {
@@ -773,7 +773,7 @@ const styles = StyleSheet.create({
   weightDisplay: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F8FAF9',
+    backgroundColor: '#F1FAF6',
     borderWidth: 1,
     borderColor: '#CBD5E1',
     borderRadius: 8,
@@ -1054,7 +1054,7 @@ const styles = StyleSheet.create({
   },
   modalSummaryBox: {
     width: '100%',
-    backgroundColor: '#F8FAF9',
+    backgroundColor: '#F1FAF6',
     borderRadius: 14,
     padding: 14,
     gap: 8,

@@ -28,6 +28,7 @@ export interface WasteListing {
   title: string;
   description?: string | null;
   category_id: number;
+  category_ids?: number[];
   category_name?: string;
   quantity: number | string;
   unit: 'kg' | 'items';
@@ -46,6 +47,7 @@ export interface WasteListing {
 // What we send when creating or editing a listing
 export interface ListingInput {
   categoryId: number;
+  categoryIds?: number[];
   title?: string;
   description?: string;
   quantity: number;

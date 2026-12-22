@@ -488,7 +488,7 @@ function ApplicationReview() {
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#F8FAF9' },
+  screen: { flex: 1, backgroundColor: '#F1FAF6' },
   scroll: { flex: 1 },
   scrollContent: { paddingBottom: 48 },
 

@@ -220,7 +220,7 @@ export default function PickupTrackingScreen() {
                 🚛 Collector: {collectorCoords.latitude.toFixed(4)}°N, {collectorCoords.longitude.toFixed(4)}°E
               </Text>
             ) : (
-              <Text style={styles.webMapWaiting}>Waiting for hauler telemetry...</Text>
+              <Text style={styles.webMapWaiting}>Waiting for collector location...</Text>
             )}
             <TouchableOpacity
               style={styles.webExternalMapBtn}
@@ -392,11 +392,11 @@ export default function PickupTrackingScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F8FAF9',
+    backgroundColor: '#F1FAF6',
   },
   centerContainer: {
     flex: 1,
-    backgroundColor: '#F8FAF9',
+    backgroundColor: '#F1FAF6',
     alignItems: 'center',
     justifyContent: 'center',
     padding: 24,
@@ -491,7 +491,7 @@ const styles = StyleSheet.create({
   },
   sheetContainer: {
     flex: 1,
-    backgroundColor: '#F8FAF9',
+    backgroundColor: '#F1FAF6',
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     marginTop: -16,

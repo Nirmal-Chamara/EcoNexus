@@ -4,11 +4,11 @@ import {
   Text,
   StyleSheet,
   TouchableOpacity,
-  SafeAreaView,
   ScrollView,
   Platform,
   Alert,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { onboardingTheme } from '../../theme/onboardingTheme';
@@ -189,7 +189,7 @@ export default function RoleSelectionScreen({ navigation, onProceed, onLogin }: 
               </Text>
             </TouchableOpacity>
 
-            {/* Persona 2: Collector / Hauler */}
+            {/* Persona 2: Collector */}
             <TouchableOpacity
               style={[
                 styles.roleCard,
@@ -215,7 +215,7 @@ export default function RoleSelectionScreen({ navigation, onProceed, onLogin }: 
                 </View>
 
                 <View style={styles.roleTitleGroup}>
-                  <Text style={styles.roleName}>Collector / Hauler</Text>
+                  <Text style={styles.roleName}>Collector</Text>
                   <Text style={styles.roleSubtext}>Fleet Logistics & Field Couriers</Text>
                 </View>
 

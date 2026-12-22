@@ -20,6 +20,7 @@ export const updateProfileSchema = z.object({
         .min(2, 'Name must be at least 2 characters')
         .max(100)
         .optional(),
+      address_text: z.string().trim().min(5).max(300).nullable().optional(),
       phone: phoneSchema.nullable().optional(),
     })
     .strict()

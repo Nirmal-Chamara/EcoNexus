@@ -149,7 +149,7 @@ export default function SchedulePickupScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F1FAF6',
   },
   content: {
     padding: 16,
@@ -275,7 +275,7 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   materialsBox: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F1FAF6',
     borderRadius: 10,
     padding: 10,
     marginBottom: 12,

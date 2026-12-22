@@ -22,31 +22,33 @@ function setup() {
 }
 jest.setTimeout(25000);
 
-test('searches materials and opens listings from nearby haulers', async () => {
+jest.mock('../components/common/SafeMapView', () => ({ SafeMapView: 'View', SafeMarker: 'View' }));
+test('filters published partners by material, role and distance', async () => {
+  const base = { latitude: 7, longitude: 80, address: 'Town', phone: '0710000000' };
   jest.mocked(apiClient.get).mockResolvedValueOnce({
     data: {
       data: [
-        {
-          user_id: '1',
-          organization_name: 'City Center',
-          accepted_categories: [{ name: 'Glass' }],
-        },
+        { ...base, id: '1', name: 'City Center', role: 'RECYCLING_CENTER', categories: ['Glass'] },
+        { ...base, id: '2', name: 'Sam', latitude: 7.05, role: 'COLLECTOR', categories: [] },
       ],
     },
   });
-  jest.mocked(apiClient.post).mockResolvedValueOnce({
-    data: { data: [{ name: 'Sam', within_km: 4, completed_pickups: 3 }] },
-  });
   const screen = setup();
   await screen.findByText('City Center');
-  fireEvent.changeText(screen.getByLabelText('Search directory'), 'plastic');
+  const query = screen.getByLabelText('Search directory');
+  fireEvent.changeText(query, 'glass');
+  expect(screen.queryByText('Sam')).toBeNull();
+  fireEvent.changeText(query, '');
+  fireEvent.press(screen.getByText('Collectors'));
   expect(screen.queryByText('City Center')).toBeNull();
-  fireEvent.changeText(screen.getByLabelText('Search directory'), 'glass');
-  expect(screen.getByText('City Center')).toBeTruthy();
-  fireEvent.press(screen.getByText('Haulers'));
-  await screen.findByText('Sam');
-  fireEvent.press(screen.getByText('Choose listing'));
-  expect(screen.navigate).toHaveBeenCalledWith('Activity', { screen: 'MyListings' });
+  fireEvent.press(screen.getByTestId('directory-map'), {
+    nativeEvent: { coordinate: { latitude: 7, longitude: 80 } },
+  });
+  expect(screen.getByText('Sam')).toBeTruthy();
+  fireEvent.press(screen.getByText('1 km'));
+  expect(screen.queryByText('Sam')).toBeNull();
+  fireEvent.press(screen.getByText('Any distance'));
+  expect(screen.getByText('Sam')).toBeTruthy();
 });
 test('retries a failed directory request and shows an empty directory', async () => {
   jest
@@ -56,5 +58,5 @@ test('retries a failed directory request and shows an empty directory', async ()
   const screen = setup();
   await screen.findByText('Offline');
   fireEvent.press(screen.getByText('Retry'));
-  expect(await screen.findByText(/No active recycling centers/)).toBeTruthy();
+  expect(await screen.findByText(/No published partners/)).toBeTruthy();
 });
