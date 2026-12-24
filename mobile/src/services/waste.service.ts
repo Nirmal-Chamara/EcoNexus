@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { Platform } from 'react-native';
 import { apiClient } from './api';
 import type {
   ListingInput,
@@ -38,6 +39,15 @@ export async function uploadImage(uri: string): Promise<string> {
   const type = ext === 'png' ? 'image/png' : ext === 'webp' ? 'image/webp' : 'image/jpeg';
 
   const form = new FormData();
+  if (Platform.OS === 'web') {
+    const blob = await (await fetch(uri)).blob();
+    form.append('image', blob, name);
+    const res = await apiClient.post('/waste/uploads', form, {
+      timeout: 60000,
+    });
+    return res.data.data.url;
+  }
+
   form.append('image', { uri, name, type } as unknown as Blob);
 
   const res = await apiClient.post('/waste/uploads', form, {

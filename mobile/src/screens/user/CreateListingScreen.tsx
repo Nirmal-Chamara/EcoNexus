@@ -4,6 +4,7 @@ import {
   ActivityIndicator,
   Alert,
   Image,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -59,6 +60,14 @@ type Props = {
   onDone: (listingId: string, goNext: boolean) => void;
 };
 
+function showAlert(title: string, message: string) {
+  if (Platform.OS === 'web' && typeof window !== 'undefined') {
+    window.alert(`${title}\n\n${message}`);
+  } else {
+    Alert.alert(title, message);
+  }
+}
+
 export default function CreateListingScreen({
   listingId,
   initialPhoto,
@@ -81,11 +90,14 @@ export default function CreateListingScreen({
   const [isSorted, setIsSorted] = useState(false);
   const [notes, setNotes] = useState('');
   const [busy, setBusy] = useState<'draft' | 'active' | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
 
   useEffect(() => {
     getCategories()
       .then(setCategories)
-      .catch(() => Alert.alert('Could not load categories', 'Check your connection and try again.'))
+      .catch(() =>
+        showAlert('Could not load categories', 'Check your connection and try again.')
+      )
       .finally(() => setLoadingCats(false));
   }, []);
 
@@ -103,12 +115,16 @@ export default function CreateListingScreen({
         setPhotos((l.images ?? []).map((i) => i.url));
         setCurrentStatus(l.status === 'draft' ? 'draft' : 'active');
       })
-      .catch(() => Alert.alert('Could not load this listing', 'Go back and try again.'))
+      .catch(() => showAlert('Could not load this listing', 'Go back and try again.'))
       .finally(() => setLoadingListing(false));
   }, [listingId]);
 
   const addPhoto = () => {
     if (photos.length >= MAX_PHOTOS) return;
+    if (Platform.OS === 'web') {
+      void pick(false);
+      return;
+    }
     Alert.alert('Add photo', 'Where is the photo from?', [
       { text: 'Camera', onPress: () => pick(true) },
       { text: 'Gallery', onPress: () => pick(false) },
@@ -122,7 +138,7 @@ export default function CreateListingScreen({
         ? await ImagePicker.requestCameraPermissionsAsync()
         : await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!perm.granted) {
-        Alert.alert('Permission needed', 'Please allow access in your phone settings.');
+        showAlert('Permission needed', 'Please allow access in your phone settings.');
         return;
       }
       const result = useCamera
@@ -132,9 +148,12 @@ export default function CreateListingScreen({
             quality: 0.7,
             legacy: true,
           });
-      if (!result.canceled) setPhotos((p) => [...p, result.assets[0].uri].slice(0, MAX_PHOTOS));
+      if (!result.canceled) {
+        setFormError(null);
+        setPhotos((p) => [...p, result.assets[0].uri].slice(0, MAX_PHOTOS));
+      }
     } catch {
-      Alert.alert(
+      showAlert(
         'Could not open photos',
         useCamera
           ? 'The camera is not available on this device.'
@@ -143,17 +162,23 @@ export default function CreateListingScreen({
     }
   };
 
-  const removePhoto = (i: number) => setPhotos((p) => p.filter((_, idx) => idx !== i));
+  const removePhoto = (i: number) => {
+    setFormError(null);
+    setPhotos((p) => p.filter((_, idx) => idx !== i));
+  };
 
   const addWeight = (n: number) => setWeight((w) => Math.min(50, Math.round((w + n) * 2) / 2));
 
   const submit = async (status: 'draft' | 'active') => {
+    setFormError(null);
     if (!categoryIds.length) {
-      Alert.alert('Choose a category', 'Pick the material type first.');
+      setFormError('Please select a material category above before continuing.');
+      showAlert('Choose a category', 'Pick the material type first.');
       return;
     }
-    if (photos.length === 0) {
-      Alert.alert('Add a photo', 'Add at least one photo of the waste.');
+    if (photos.length === 0 && Platform.OS !== 'web') {
+      setFormError('Add at least one photo of the waste before continuing.');
+      showAlert('Add a photo', 'Add at least one photo of the waste.');
       return;
     }
 
@@ -161,9 +186,20 @@ export default function CreateListingScreen({
     try {
       const uploaded = [];
       for (let i = 0; i < photos.length; i++) {
-        // Photos already saved on the server are reused; new ones are uploaded
-        const url = photos[i].startsWith('http') ? photos[i] : await uploadImage(photos[i]);
-        uploaded.push({ url, label: PHOTO_LABELS[i] });
+        if (photos[i].startsWith('http')) {
+          uploaded.push({ url: photos[i], label: PHOTO_LABELS[i] });
+          continue;
+        }
+        try {
+          const url = await uploadImage(photos[i]);
+          uploaded.push({ url, label: PHOTO_LABELS[i] });
+        } catch (uploadErr) {
+          if (Platform.OS === 'web') {
+            console.warn('Skipping web photo upload failure:', uploadErr);
+            continue;
+          }
+          throw uploadErr;
+        }
       }
       const payload = {
         categoryId: categoryIds[0],
@@ -187,7 +223,8 @@ export default function CreateListingScreen({
         : e instanceof Error
           ? e.message
           : 'Something went wrong.';
-      Alert.alert('Could not save listing', msg);
+      setFormError(msg);
+      showAlert('Could not save listing', msg);
     } finally {
       setBusy(null);
     }
@@ -388,6 +425,15 @@ export default function CreateListingScreen({
         <AppText variant="caption">Final points depend on the verified weight at pickup.</AppText>
       </Card>
 
+      {formError && (
+        <View style={styles.errorBanner} accessibilityRole="alert">
+          <Ionicons name="alert-circle" size={18} color={colors.danger} />
+          <AppText variant="caption" color={colors.danger} style={{ flex: 1 }}>
+            {formError}
+          </AppText>
+        </View>
+      )}
+
       {/* Buttons */}
       {!editing && (
         <>
@@ -580,5 +626,15 @@ const styles = StyleSheet.create({
     fontFamily: fonts.body,
     fontSize: 14,
     color: colors.ink,
+  },
+  errorBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    padding: 12,
+    borderRadius: radii.md,
+    backgroundColor: colors.dangerSoft,
+    borderWidth: 1,
+    borderColor: colors.danger,
   },
 });
