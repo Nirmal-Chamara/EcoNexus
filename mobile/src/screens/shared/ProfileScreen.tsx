@@ -3,6 +3,7 @@ import CurrentLocation from '../../components/common/CurrentLocation';
 import React, { useCallback, useState } from 'react';
 import {
   Alert,
+  Platform,
   Text,
   View,
   Pressable,
@@ -75,7 +76,12 @@ export default function ProfileScreen() {
       setMe(updated);
       setEditing(false);
     } catch (e) {
-      Alert.alert('Could not save address', errorMessage(e));
+      const msg = errorMessage(e);
+      if (Platform.OS === 'web' && typeof window !== 'undefined') {
+        window.alert(`Could not save address\n\n${msg}`);
+      } else {
+        Alert.alert('Could not save address', msg);
+      }
     } finally {
       setSaving(false);
     }
@@ -240,15 +246,27 @@ export default function ProfileScreen() {
         <Button
           variant="dangerText"
           label="Sign out"
-          onPress={() =>
+          onPress={() => {
+            if (Platform.OS === 'web') {
+              const confirmed =
+                typeof window !== 'undefined' && typeof window.confirm === 'function'
+                  ? window.confirm('Sign out of EcoNexus?')
+                  : true;
+              if (confirmed) {
+                void signOut().catch(() => {
+                  if (typeof window !== 'undefined') window.alert('Could not sign out');
+                });
+              }
+              return;
+            }
             Alert.alert('Sign out?', undefined, [
               { text: 'Cancel' },
               {
                 text: 'Sign out',
                 onPress: () => signOut().catch(() => Alert.alert('Could not sign out')),
               },
-            ])
-          }
+            ]);
+          }}
         />
       </ScrollView>
     </SafeAreaView>

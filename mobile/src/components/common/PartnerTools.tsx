@@ -4,6 +4,7 @@ import {
   Image,
   Linking,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -81,6 +82,34 @@ export const style = StyleSheet.create({
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   tag: { color: '#047857', fontWeight: '700', fontSize: 12 },
 });
+function showAlert(title: string, message?: string) {
+  if (Platform.OS === 'web' && typeof window !== 'undefined') {
+    window.alert(message ? `${title}\n\n${message}` : title);
+  } else {
+    Alert.alert(title, message);
+  }
+}
+
+function confirmAction(
+  title: string,
+  message: string,
+  confirmLabel: string,
+  onConfirm: () => void
+) {
+  if (Platform.OS === 'web') {
+    const ok =
+      typeof window !== 'undefined' && typeof window.confirm === 'function'
+        ? window.confirm(`${title}\n\n${message}`)
+        : true;
+    if (ok) onConfirm();
+    return;
+  }
+  Alert.alert(title, message, [
+    { text: 'Back' },
+    { text: confirmLabel, onPress: onConfirm },
+  ]);
+}
+
 export function Contact({
   phone,
   address,
@@ -94,7 +123,7 @@ export function Contact({
 }) {
   const destination = latitude != null && longitude != null ? latitude + ',' + longitude : address;
   const open = (url: string) =>
-    Linking.openURL(url).catch(() => Alert.alert('Could not open this link.'));
+    Linking.openURL(url).catch(() => showAlert('Could not open this link.'));
   return (
     <View style={{ gap: 8 }}>
       {!!address && <Text style={style.small}>{address}</Text>}
@@ -185,7 +214,7 @@ export function WastePreview({ value }: { value: Preview }) {
 }
 export async function discuss(id: string, centerId?: string) {
   await apiClient.post('/partners/discuss/' + id, { centerId });
-  Alert.alert(
+  showAlert(
     'Discussion opened',
     'Call the other party and confirm the agreement in Discussions. Both sides must confirm before work starts.'
   );
@@ -205,7 +234,7 @@ function Discussion({ d, center, refresh }: { d: Deal; center: boolean; refresh:
       else await apiClient.post('/partners/agreements/' + d.id, { action });
       refresh();
     } catch (e) {
-      Alert.alert('Could not update', errorMessage(e));
+      showAlert('Could not update', errorMessage(e));
     } finally {
       setBusy(false);
     }
@@ -246,10 +275,11 @@ function Discussion({ d, center, refresh }: { d: Deal; center: boolean; refresh:
               disabled={busy}
               label="Confirm phone agreement"
               onPress={() =>
-                Alert.alert(
+                confirmAction(
                   'Did you both agree by phone?',
                   'Confirm only after agreeing on price, timing and transport. No price is recorded.',
-                  [{ text: 'Back' }, { text: 'We agreed', onPress: () => run('confirm') }]
+                  'We agreed',
+                  () => void run('confirm')
                 )
               }
             />
@@ -259,10 +289,11 @@ function Discussion({ d, center, refresh }: { d: Deal; center: boolean; refresh:
             disabled={busy}
             label="Decline"
             onPress={() =>
-              Alert.alert(
+              confirmAction(
                 'Decline agreement?',
                 'A direct household request will be cancelled. Its listings will be available again.',
-                [{ text: 'Back' }, { text: 'Decline', onPress: () => run('decline') }]
+                'Decline',
+                () => void run('decline')
               )
             }
           />
@@ -402,9 +433,9 @@ export function PartnerSettings() {
       await apiClient.put('/partners/me', { ...d, phone: d.phone.replace(/[\s()-]/g, '') });
       edit(false);
       load();
-      Alert.alert('Business profile saved');
+      showAlert('Business profile saved');
     } catch (e) {
-      Alert.alert('Could not save', errorMessage(e));
+      showAlert('Could not save', errorMessage(e));
     } finally {
       setBusy(false);
     }
