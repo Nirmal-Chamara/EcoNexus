@@ -1,3 +1,4 @@
+import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 import { readMobileEnvironment } from './environment';
 
@@ -9,7 +10,8 @@ const settings = readMobileEnvironment(
     socketUrl: process.env.EXPO_PUBLIC_SOCKET_URL,
   },
   typeof __DEV__ !== 'undefined' && __DEV__,
-  Platform.OS
+  Platform.OS,
+  Constants.expoConfig?.hostUri
 );
 
 export const env = {

@@ -42,6 +42,22 @@ describe('mobile release configuration', () => {
   it('keeps emulator defaults only for genuine development builds', () => {
     expect(readMobileEnvironment({}, true, 'android').API_URL).toBe('http://10.0.2.2:4000/api');
   });
+  it.each(['android', 'ios'])('routes local %s registration through the Expo LAN host', platform => {
+    const local = { apiUrl: 'http://localhost:4000/api', socketUrl: 'http://127.0.0.1:4000' };
+    const config = readMobileEnvironment(local, true, platform, '192.168.1.25:8081');
+    expect(config.API_URL).toBe('http://192.168.1.25:4000/api');
+    expect(config.SOCKET_URL).toBe('http://192.168.1.25:4000');
+  });
+
+  it('preserves configured hosts and never sends API traffic to Expo tunnels', () => {
+    const local = { apiUrl: 'http://localhost:4000/api' };
+    const lan = '10.10.1.2:8081';
+    expect(readMobileEnvironment(local, true, 'web', lan).API_URL).toBe(local.apiUrl);
+    expect(readMobileEnvironment(local, true, 'ios', 'app.exp.direct:8081').API_URL).toBe(local.apiUrl);
+    expect(readMobileEnvironment(settings, false, 'android', lan).API_URL).toBe(settings.apiUrl);
+    expect(readMobileEnvironment({ apiUrl: settings.apiUrl }, true, 'android', lan).API_URL).toBe(settings.apiUrl);
+  });
+
   it('applies release URL rules to a staging development client too', () => {
     expect(() => readMobileEnvironment({ environment: 'staging' }, true, 'android')).toThrow(
       'HTTPS'
