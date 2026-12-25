@@ -1,3 +1,4 @@
+import { env } from '../config/env';
 import { pool } from '../config/database';
 import { AppError } from '../utils/AppError';
 
@@ -401,6 +402,7 @@ export class AdminService {
           v.id, v.requested_role, v.organization_name, v.registration_no,
           v.document_url, v.status, v.created_at,
           u.id AS user_id, u.name AS user_name, u.email AS user_email, u.phone AS user_phone,
+          (u.email_verified_at IS NOT NULL) AS email_verified,
           cp.vehicle_type, cp.vehicle_capacity
         FROM verification_requests v
         JOIN users u ON v.user_id = u.id
@@ -503,18 +505,16 @@ export class AdminService {
       email: row.user_email,
       phone: row.user_phone,
       requestedRole: row.requested_role,
-      organizationName:
-        row.organization_name ||
-        (row.requested_role === 'COLLECTOR' ? 'Independent Hauler' : 'Recycling Center'),
+      organizationName: row.organization_name,
+      registrationNo: row.registration_no,
+      emailVerified: env.DEV_SKIP_EMAIL_VERIFICATION || row.email_verified,
       vehicleInfo: row.vehicle_type
         ? `${row.vehicle_type}${row.vehicle_capacity ? ` • ${row.vehicle_capacity}kg Capacity` : ''}`
-        : row.registration_no
-          ? `Reg: ${row.registration_no}`
-          : undefined,
+        : undefined,
       status: row.status,
       createdAt: row.created_at,
       documentUrl: row.document_url,
-      documents: ['Registration / ID', 'Operational Permit'],
+      documents: row.document_url ? ['Supporting document'] : [],
     }));
 
     const centersStats = centersRes.rows[0] || { total_profiles: 0, nearing_capacity: 0 };

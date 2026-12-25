@@ -1,4 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
+import { env } from '../config/env';
 import { pool } from '../config/database';
 import { AppError } from '../utils/AppError';
 import { AccountPolicyService } from '../services/account-policy.service';
@@ -196,7 +197,7 @@ export class AdminController {
       const query = `
         SELECT 
           v.id, v.requested_role, v.organization_name, v.registration_no, v.document_url, 
-          v.status, v.created_at, 
+          v.status, v.created_at, (u.email_verified_at IS NOT NULL) AS email_verified,
           u.id as user_id, u.name as user_name, u.email as user_email
         FROM verification_requests v
         JOIN users u ON v.user_id = u.id
@@ -216,7 +217,10 @@ export class AdminController {
 
       res.status(200).json({
         message: 'Verifications retrieved successfully',
-        data: result.rows,
+        data: result.rows.map(({ email_verified, ...row }) => ({
+          ...row,
+          emailVerified: env.DEV_SKIP_EMAIL_VERIFICATION || email_verified,
+        })),
         meta: {
           total,
           page: pagination.page,
