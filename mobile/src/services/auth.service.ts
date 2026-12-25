@@ -3,6 +3,7 @@ import type {
   ApiEnvelope,
   AuthResponse,
   LoginInput,
+  PartnerDetails,
   RegisterInput,
   RefreshTokenResponse,
 } from '../types/user';
@@ -27,7 +28,7 @@ export const authService = {
   /**
    * Login or register using Google OAuth ID token.
    */
-  async loginWithGoogle(idToken: string, role?: string, nonce?: string): Promise<AuthResponse> {
+  async loginWithGoogle(idToken: string, role?: string, nonce?: string, partner?: PartnerDetails): Promise<AuthResponse> {
     const mappedRole =
       role === 'center' || role === 'RECYCLING_CENTER'
         ? 'RECYCLING_CENTER'
@@ -38,6 +39,8 @@ export const authService = {
     const response = await apiClient.post<ApiEnvelope<AuthResponse>>('/auth/google', {
       idToken,
       role: mappedRole,
+      ...(!role && { signInOnly: true }),
+      ...(partner && { partner }),
       ...(nonce ? { nonce } : {}),
     });
     return response.data.data;
