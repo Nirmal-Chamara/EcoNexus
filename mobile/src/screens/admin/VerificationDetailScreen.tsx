@@ -38,6 +38,8 @@ import type { AdminVerificationsStackParamList } from '../../navigation/AdminSta
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import type { UserRole } from '../../types/user';
+import { approvalBlocker } from '../../utils/verification';
+import { partnerDetails } from '../../schemas/auth.schema';
 import { mapApiError } from '../../utils/errorMapper';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -147,15 +149,14 @@ function InfoRow({
 // ─── VerificationDetailScreen ─────────────────────────────────────────────────
 
 export default function VerificationDetailScreen() {
-  const route = useRoute<RoutePropType>();
-  return <ApplicationReview key={route.params.verification.id} />;
+  const { verification } = useRoute<RoutePropType>().params;
+  return <VerificationReview key={verification.id} verification={verification} />;
 }
 
-function ApplicationReview() {
+function VerificationReview({ verification }: { verification: VerificationRequest }) {
   const navigation = useNavigation<NavProp>();
-  const route = useRoute<RoutePropType>();
-
-  const [original, setItem] = useState<VerificationRequest>(route.params.verification);
+  const [decision, setDecision] = useState<VerificationStatus | null>(null);
+  const item = decision ? { ...verification, status: decision } : verification;
   const [reviewNote, setReviewNote] = useState('');
   const [submitting, setSubmitting] = useState<'APPROVED' | 'REJECTED' | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -168,21 +169,14 @@ function ApplicationReview() {
     };
   }, []);
 
-  const [proof, setProof] = useState<Evidence>();
-  const item = proof
-    ? { ...original, ...proof, document_url: proof.evidence_version ? null : original.document_url }
-    : original;
-  const ready = !!(
-    proof &&
-    item.organization_name?.trim() &&
-    item.registration_no?.trim() &&
-    (proof.files.length || item.document_url?.startsWith('https://'))
-  );
+  const documentUrl = partnerDetails.shape.documentUrl.safeParse(item.document_url).data;
+  const blocker = approvalBlocker(item);
   const isProcessed = item.status !== 'PENDING';
 
   // ── Process ────────────────────────────────────────────────────────────────
   const handleProcess = useCallback(
     (decision: 'APPROVED' | 'REJECTED') => {
+      if (isProcessed || submitting || (decision === 'APPROVED' && blocker)) return;
       if (decision === 'REJECTED' && !reviewNote.trim()) {
         setError('Enter a reason before rejecting this verification.');
         return;
@@ -204,10 +198,7 @@ function ApplicationReview() {
             review_note: reviewNote.trim() || undefined,
           });
           // Update local state
-          setItem((prev) => ({ ...prev, status: decision }));
-          setProof(
-            (prev) => prev && { ...prev, status: decision, member_no: result.member_no ?? null }
-          );
+          setDecision(decision);
           setSuccessMessage(
             decision === 'APPROVED'
               ? 'Approved. EcoNexus ID ' + (result.member_no ?? 'issued')
@@ -248,16 +239,16 @@ function ApplicationReview() {
         ]
       );
     },
-    [item.evidence_version, item.id, item.user_name, item.requested_role, reviewNote, navigation]
+    [item.id, item.user_name, item.requested_role, reviewNote, navigation, isProcessed, submitting, blocker]
   );
 
   const openDocument = useCallback(() => {
-    if (item.document_url) {
-      Linking.openURL(item.document_url).catch(() =>
+    if (documentUrl) {
+      Linking.openURL(documentUrl).catch(() =>
         Alert.alert('Error', 'Could not open the document link.')
       );
     }
-  }, [item.document_url]);
+  }, [documentUrl]);
 
   // ─────────────────────────────────────────────────────────────────────────
   const statusColor = getStatusColor(item.status);
@@ -363,20 +354,27 @@ function ApplicationReview() {
         </View>
 
         {/* ── Document ─────────────────────────────────────────────────── */}
-        <VerificationEvidence verificationId={item.id} onLoaded={setProof} />
-        {item.document_url?.startsWith('https://') && (
-          <TouchableOpacity
-            style={styles.docBtn}
-            onPress={openDocument}
-            activeOpacity={0.75}
-            testID="open-document-btn"
-          >
-            <Text style={styles.docIcon}>📄</Text>
-            <View style={styles.docContent}>
-              <Text style={styles.docTitle}>View Document</Text>
-              <Text style={styles.docUrl} numberOfLines={1}>
-                {item.document_url}
-              </Text>
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Supporting Document</Text>
+          {documentUrl ? (
+            <TouchableOpacity
+              style={styles.docBtn}
+              onPress={openDocument}
+              activeOpacity={0.75}
+              testID="open-document-btn"
+            >
+              <Text style={styles.docIcon}>📄</Text>
+              <View style={styles.docContent}>
+                <Text style={styles.docTitle}>View Document</Text>
+                <Text style={styles.docUrl} numberOfLines={1}>
+                  {item.document_url}
+                </Text>
+              </View>
+              <Text style={styles.docChevron}>›</Text>
+            </TouchableOpacity>
+          ) : (
+            <View style={styles.noDocBanner}>
+              <Text style={styles.noDocText}>No valid HTTPS document link was submitted.</Text>
             </View>
             <Text style={styles.docChevron}>›</Text>
           </TouchableOpacity>
@@ -419,11 +417,11 @@ function ApplicationReview() {
         {/* ── Actions ──────────────────────────────────────────────────── */}
         {!isProcessed ? (
           <View style={styles.actionsSection}>
-            {/* Approve */}
+            {blocker && <Text style={styles.noDocText}>{blocker}</Text>}
             <TouchableOpacity
-              style={[styles.approveBtn, submitting || !ready ? styles.btnDisabled : undefined]}
+              style={[styles.approveBtn, submitting || !!blocker ? styles.btnDisabled : undefined]}
               onPress={() => handleProcess('APPROVED')}
-              disabled={!!submitting || !ready}
+              disabled={!!submitting || !!blocker}
               activeOpacity={0.8}
               testID="approve-btn"
             >

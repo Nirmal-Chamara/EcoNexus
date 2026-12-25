@@ -1,23 +1,23 @@
 import React, { forwardRef, useState } from 'react';
-import { View, TextInput, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { Platform, View, TextInput, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import type { TextInputInstance, TextInputProps, ViewStyle } from 'react-native';
-import { colors } from '../../theme/colors';
-import { typography } from '../../theme/typography';
+import Ionicons from '@expo/vector-icons/Ionicons';
 
 interface FormInputProps extends TextInputProps {
   label: string;
+  icon?: React.ComponentProps<typeof Ionicons>['name'];
   error?: string;
   containerStyle?: ViewStyle;
   isPassword?: boolean;
 }
 
 export const FormInput = forwardRef<TextInputInstance, FormInputProps>(
-  ({ label, error, containerStyle, isPassword = false, ...rest }, ref) => {
+  ({ label, icon, error, containerStyle, isPassword = false, onFocus, onBlur, style, ...rest }, ref) => {
     const [isVisible, setIsVisible] = useState(false);
     const [isFocused, setIsFocused] = useState(false);
 
     return (
-      <View style={[styles.container, containerStyle]}>
+      <View style={containerStyle}>
         <Text style={styles.label}>{label}</Text>
         <View
           style={[
@@ -26,24 +26,38 @@ export const FormInput = forwardRef<TextInputInstance, FormInputProps>(
             !!error && styles.inputError,
           ]}
         >
+          {icon && <Ionicons name={icon} size={19} color={isFocused ? '#047857' : '#64748B'} />}
           <TextInput
             ref={ref}
-            style={styles.input}
-            placeholderTextColor={colors.textMuted}
+            accessibilityLabel={label}
+            placeholderTextColor="#64748B"
+            keyboardAppearance="light"
+            {...rest}
+            style={[styles.input, style]}
             secureTextEntry={isPassword && !isVisible}
-            onFocus={() => setIsFocused(true)}
-            onBlur={() => setIsFocused(false)}
+            onFocus={(event) => {
+              setIsFocused(true);
+              onFocus?.(event);
+            }}
+            onBlur={(event) => {
+              setIsFocused(false);
+              onBlur?.(event);
+            }}
             autoCapitalize={isPassword ? 'none' : rest.autoCapitalize}
             autoCorrect={isPassword ? false : rest.autoCorrect}
-            {...rest}
           />
           {isPassword && (
             <TouchableOpacity
               onPress={() => setIsVisible((v) => !v)}
               style={styles.eyeButton}
-              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              accessibilityRole="button"
+              accessibilityLabel={(isVisible ? 'Hide ' : 'Show ') + label.toLowerCase()}
             >
-              <Text style={styles.eyeText}>{isVisible ? '🙈' : '👁'}</Text>
+              <Ionicons
+                name={isVisible ? 'eye-off-outline' : 'eye-outline'}
+                size={21}
+                color="#475569"
+              />
             </TouchableOpacity>
           )}
         </View>
@@ -56,32 +70,29 @@ export const FormInput = forwardRef<TextInputInstance, FormInputProps>(
 FormInput.displayName = 'FormInput';
 
 const styles = StyleSheet.create({
-  container: { marginBottom: 16 },
-  label: { ...typography.label, color: colors.textSecondary, marginBottom: 6 },
+  label: { fontSize: 14, fontWeight: '600', color: '#1F2937', marginBottom: 7 },
   inputWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.surfaceAlt,
-    borderRadius: 10,
+    backgroundColor: '#F9FAFB',
+    borderRadius: 14,
     borderWidth: 1,
-    borderColor: colors.border,
-    paddingHorizontal: 14,
-    height: 52,
+    borderColor: '#D1D5DB',
+    paddingLeft: 14,
   },
-  inputFocused: { borderColor: colors.borderFocus },
-  inputError: { borderColor: colors.error },
+  inputFocused: { borderColor: '#059669', backgroundColor: '#F0FDF4' },
+  inputError: { borderColor: '#DC2626', backgroundColor: '#FEF2F2' },
   input: {
     flex: 1,
-    ...typography.body,
-    color: colors.textPrimary,
-    padding: 0,
+    minWidth: 0,
+    // The whole field already has a focus border.
+    ...(Platform.OS === 'web' && { outlineStyle: 'solid' as const, outlineWidth: 0 }),
+    minHeight: 48,
+    fontSize: 15,
+    color: '#111827',
+    paddingHorizontal: 10,
+    paddingVertical: 10,
   },
-  eyeButton: { paddingLeft: 8 },
-  eyeText: { fontSize: 16 },
-  errorText: {
-    ...typography.caption,
-    color: colors.error,
-    marginTop: 4,
-    marginLeft: 2,
-  },
+  eyeButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  errorText: { fontSize: 13, color: '#B91C1C', marginTop: 4, marginLeft: 2 },
 });

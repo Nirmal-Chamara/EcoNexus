@@ -17,10 +17,16 @@ import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 import EcoNexusLogo from '../../components/common/EcoNexusLogo';
+import { approvalBlocker, dashboardRequest } from '../../utils/verification';
+import type { VerificationRequest } from '../../types/verification';
+import { mapApiError } from '../../utils/errorMapper';
 import { useAuth } from '../../hooks/useAuth';
 import type { AdminTabParamList } from '../../navigation/AdminNavigator';
 import type { AdminDashboardStackParamList } from '../../navigation/AdminStackNavigator';
-import { adminService, AdminDashboardData } from '../../services/admin.service';
+import {
+  adminService,
+  AdminDashboardData,
+} from '../../services/admin.service';
 
 const { width } = Dimensions.get('window');
 
@@ -104,12 +110,13 @@ export default function DashboardScreen() {
   const [data, setData] = useState<AdminDashboardData>(DEFAULT_DASHBOARD_DATA);
   const [loadFailed, setLoadFailed] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
 
   const fetchDashboard = useCallback(async () => {
     try {
       const response = await adminService.getDashboardMetrics();
-      if (response && response.data) {
+      if (response?.data) {
         setLoadFailed(false);
         setData({
           ...DEFAULT_DASHBOARD_DATA,
@@ -118,11 +125,10 @@ export default function DashboardScreen() {
             ...DEFAULT_DASHBOARD_DATA.metrics,
             ...(response.data.metrics || {}),
           },
-          priorityVerifications:
-            response.data.priorityVerifications && response.data.priorityVerifications.length > 0
-              ? response.data.priorityVerifications
-              : DEFAULT_DASHBOARD_DATA.priorityVerifications,
+          priorityVerifications: response.data.priorityVerifications ?? [],
         });
+      } else {
+        setLoadFailed(true);
       }
     } catch {
       setLoadFailed(true);
@@ -157,6 +163,33 @@ export default function DashboardScreen() {
     Alert.alert('Sign Out', 'Are you sure you want to sign out from Admin Console?', [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Sign Out', style: 'destructive', onPress: () => signOut().catch(() => {}) },
+    ]);
+  };
+
+  const handleQuickApprove = (item: VerificationRequest) => {
+    if (actionLoadingId || item.status !== 'PENDING' || approvalBlocker(item)) return;
+    const executeApproval = async () => {
+      try {
+        setActionLoadingId(item.id);
+        await adminService.processVerification(item.id, { status: 'APPROVED' });
+        await fetchDashboard();
+      } catch (err) {
+        const message = mapApiError(err, 'Could not approve the request. Refresh and try again.');
+        if (Platform.OS === 'web') window.alert(message);
+        else Alert.alert('Approval failed', message);
+      } finally {
+        setActionLoadingId(null);
+      }
+    };
+
+    const prompt = 'Approve ' + item.user_name + ' and activate their account?';
+    if (Platform.OS === 'web') {
+      if (typeof window !== 'undefined' && window.confirm(prompt)) void executeApproval();
+      return;
+    }
+    Alert.alert('Approve request', prompt, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Approve', onPress: executeApproval },
     ]);
   };
 
@@ -202,7 +235,7 @@ export default function DashboardScreen() {
             accessibilityLabel="Notifications"
           >
             <Ionicons name="notifications-outline" size={20} color="#0F172A" />
-            {data.pendingVerificationsCount > 0 && (
+            {!loadFailed && data.pendingVerificationsCount > 0 && (
               <View style={styles.notificationDot}>
                 <Text style={styles.notificationDotText}>
                   {data.pendingVerificationsCount > 9 ? '9+' : data.pendingVerificationsCount}
@@ -344,9 +377,11 @@ export default function DashboardScreen() {
         <View style={styles.sectionHeader}>
           <View style={styles.sectionTitleRow}>
             <Text style={styles.sectionTitle}>Priority Verifications</Text>
-            <View style={styles.countPill}>
-              <Text style={styles.countPillText}>{data.priorityVerifications.length} Open</Text>
-            </View>
+            {!loading && !loadFailed && (
+              <View style={styles.countPill}>
+                <Text style={styles.countPillText}>{data.pendingVerificationsCount} Open</Text>
+              </View>
+            )}
           </View>
           <TouchableOpacity
             onPress={() => navigation.navigate('Verifications')}
@@ -357,11 +392,11 @@ export default function DashboardScreen() {
           </TouchableOpacity>
         </View>
 
-        {loading || loadFailed ? (
-          <Text style={styles.emptyQueueSubtitle}>
-            {loading
-              ? 'Loading applications...'
-              : 'Could not load applications. Pull down to retry.'}
+        {loading ? (
+          <ActivityIndicator color="#059669" />
+        ) : loadFailed ? (
+          <Text accessibilityRole="alert" style={styles.emptyQueueSubtitle}>
+            Could not load requests. Pull down to refresh or open Review All.
           </Text>
         ) : data.priorityVerifications.length === 0 ? (
           <View style={styles.emptyQueueBox}>
@@ -373,10 +408,10 @@ export default function DashboardScreen() {
           </View>
         ) : (
           data.priorityVerifications.map((item) => {
-            const ready =
-              item.organization?.trim() &&
-              item.registrationNo?.trim() &&
-              (item.evidenceVersion || item.documentUrl?.startsWith('https://'));
+            const request = dashboardRequest(item);
+            const blocker = approvalBlocker(request);
+            const isProcessing = actionLoadingId === item.id;
+            const disabled = !!actionLoadingId || !!blocker || request.status !== 'PENDING';
             return (
               <View key={item.id} style={styles.verificationItem}>
                 <View style={styles.vItemHeader}>
@@ -390,13 +425,13 @@ export default function DashboardScreen() {
                   <View style={styles.vUserInfo}>
                     <View style={styles.vNameRow}>
                       <Text style={styles.vName}>{item.name}</Text>
-                      <View style={styles.urgentBadge}>
-                        <Text style={styles.urgentBadgeText}>
-                          {ready ? 'Review' : 'Incomplete'}
-                        </Text>
-                      </View>
+                      {blocker && (
+                        <View style={styles.urgentBadge}>
+                          <Text style={styles.urgentBadgeText}>Incomplete</Text>
+                        </View>
+                      )}
                     </View>
-                    <Text style={styles.vOrg}>{item.organizationName}</Text>
+                    <Text style={styles.vOrg}>{item.organizationName || 'Organization not provided'}</Text>
                   </View>
                 </View>
 
@@ -407,33 +442,59 @@ export default function DashboardScreen() {
                   </View>
                 ) : null}
 
-                <TouchableOpacity
-                  style={styles.approveButton}
-                  onPress={() =>
-                    navigation.navigate('Verifications', {
+                <View style={styles.docChecksContainer}>
+                  {blocker ? (
+                    <Text style={styles.urgentBadgeText}>{blocker}</Text>
+                  ) : (
+                    <View style={styles.docCheckBadge}>
+                      <Ionicons name="document-attach-outline" size={13} color="#059669" />
+                      <Text style={styles.docCheckText}>Ready for review</Text>
+                    </View>
+                  )}
+                </View>
+
+                <View style={styles.actionRow}>
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    accessibilityLabel={'Approve ' + item.name}
+                    style={[styles.approveButton, disabled && styles.buttonDisabled]}
+                    onPress={() => handleQuickApprove(request)}
+                    disabled={disabled}
+                  >
+                    {isProcessing ? (
+                      <ActivityIndicator size="small" color="#FFFFFF" />
+                    ) : (
+                      <>
+                        <Ionicons
+                          name="checkmark-sharp"
+                          size={16}
+                          color="#FFFFFF"
+                          style={{ marginRight: 4 }}
+                        />
+                        <Text style={styles.approveButtonText}>Approve</Text>
+                      </>
+                    )}
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={styles.inspectButton}
+                    accessibilityRole="button"
+                    accessibilityLabel={'Review ' + item.name}
+                    onPress={() => navigation.navigate('Verifications', {
                       screen: 'VerificationDetail',
                       initial: false,
-                      params: {
-                        verification: {
-                          id: item.id,
-                          user_id: item.user_id,
-                          user_name: item.name,
-                          user_email: item.email,
-                          requested_role:
-                            item.requestedRole === 'COLLECTOR' ? 'COLLECTOR' : 'RECYCLING_CENTER',
-                          status: item.status,
-                          created_at: item.createdAt,
-                          organization_name: item.organization ?? null,
-                          registration_no: item.registrationNo ?? null,
-                          document_url: item.documentUrl ?? null,
-                          evidence_version: item.evidenceVersion,
-                        },
-                      },
-                    })
-                  }
-                >
-                  <Text style={styles.approveButtonText}>Review application</Text>
-                </TouchableOpacity>
+                      params: { verification: request },
+                    })}
+                  >
+                    <Ionicons
+                      name="eye-outline"
+                      size={16}
+                      color="#475569"
+                      style={{ marginRight: 4 }}
+                    />
+                    <Text style={styles.inspectButtonText}>Review</Text>
+                  </TouchableOpacity>
+                </View>
               </View>
             );
           })

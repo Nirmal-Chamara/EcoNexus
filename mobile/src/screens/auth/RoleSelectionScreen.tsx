@@ -12,8 +12,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { onboardingTheme } from '../../theme/onboardingTheme';
+import GoogleRegistration from './GoogleRegistration';
 import { useGoogleAuth } from '../../hooks/useGoogleAuth';
-import GoogleLogo from '../../components/common/GoogleLogo';
+import GoogleSignInButton from '../../components/common/GoogleSignInButton';
 import { EnrollmentRole, enrollmentParams, enrollmentAccountRole } from '../../navigation/enrollment';
 
 export type UserRoleType = EnrollmentRole;
@@ -27,6 +28,7 @@ interface Props {
 export default function RoleSelectionScreen({ navigation, onProceed, onLogin }: Props) {
   const [selectedRole, setSelectedRole] = useState<UserRoleType>('user');
   const {
+    enrollment,
     promptGoogleSignIn,
     isLoading: isGoogleLoading,
     error: googleError,
@@ -67,6 +69,8 @@ export default function RoleSelectionScreen({ navigation, onProceed, onLogin }: 
         return 'Get Started as Waste Generator';
     }
   };
+
+  if (enrollment) return <GoogleRegistration enrollment={enrollment} />;
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -330,17 +334,7 @@ export default function RoleSelectionScreen({ navigation, onProceed, onLogin }: 
           )}
 
           {/* Google Sign-in Button */}
-          <TouchableOpacity
-            style={[styles.googleButton, isGoogleLoading && { opacity: 0.7 }]}
-            onPress={handleGoogleSignIn}
-            disabled={isGoogleLoading}
-            activeOpacity={0.85}
-          >
-            <GoogleLogo size={20} />
-            <Text style={styles.googleButtonText}>
-              {isGoogleLoading ? 'Connecting to Google...' : 'Continue with Google'}
-            </Text>
-          </TouchableOpacity>
+          <GoogleSignInButton loading={isGoogleLoading} onPress={handleGoogleSignIn} />
 
           {/* Login Link */}
           <TouchableOpacity
@@ -677,23 +671,6 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: '#94A3B8',
     fontWeight: '500',
-  },
-  googleButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#FFFFFF',
-    height: 48,
-    borderRadius: 24,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    gap: 8,
-    ...onboardingTheme.cardShadow,
-  },
-  googleButtonText: {
-    fontSize: 13.5,
-    fontWeight: '700',
-    color: '#334155',
   },
   loginLinkButton: {
     alignItems: 'center',

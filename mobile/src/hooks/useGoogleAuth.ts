@@ -1,9 +1,16 @@
 import { useState, useCallback } from 'react';
-import { Platform, TurboModuleRegistry } from 'react-native';
+import axios from 'axios';
+import type { PartnerDetails, PublicEnrollmentRole } from '../types/user';
+import { NativeModules, Platform } from 'react-native';
 import * as WebBrowser from 'expo-web-browser';
 import * as AuthSession from 'expo-auth-session';
 import * as Crypto from 'expo-crypto';
+import type {
+  GoogleSignin as GoogleSigninType,
+  statusCodes as StatusCodesType,
+} from '@react-native-google-signin/google-signin';
 import { env } from '../config/env';
+import { GOOGLE_DEV_ORIGIN, googleStartUrl, googleWebRedirect } from '../navigation/googleWeb';
 import { useAuth } from './useAuth';
 import { mapApiError } from '../utils/errorMapper';
 
@@ -20,6 +27,23 @@ const GOOGLE_DISCOVERY: AuthSession.DiscoveryDocument = {
   revocationEndpoint: 'https://oauth2.googleapis.com/revoke',
   userInfoEndpoint: 'https://openidconnect.googleapis.com/v1/userinfo',
 };
+
+type GoogleSigninModule = {
+  GoogleSignin: typeof GoogleSigninType;
+  statusCodes: typeof StatusCodesType;
+};
+
+function getNativeGoogleSignin(): GoogleSigninModule | null {
+  if (Platform.OS === 'web') return null;
+  if (!NativeModules?.RNGoogleSignin) return null;
+  try {
+    // Lazy-load so Expo Go does not crash when the native module is absent
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    return require('@react-native-google-signin/google-signin') as GoogleSigninModule;
+  } catch {
+    return null;
+  }
+}
 
 function getGoogleClientId(): string {
   if (Platform.OS === 'web') {
@@ -39,7 +63,8 @@ function hasNativeSignIn() {
 }
 
 function isPlatformConfigured(requiresNonce: boolean): boolean {
-  if (Platform.OS === 'web' || requiresNonce) {
+  const hasNativeSdk = Boolean(getNativeGoogleSignin());
+  if (Platform.OS === 'web' || requiresNonce || !hasNativeSdk) {
     return Boolean(getGoogleClientId());
   }
   if (!hasNativeSignIn()) return false;
@@ -49,23 +74,49 @@ function isPlatformConfigured(requiresNonce: boolean): boolean {
   return Boolean(env.GOOGLE_WEB_CLIENT_ID);
 }
 
+function toReversedClientScheme(clientId: string): string | null {
+  const suffix = '.apps.googleusercontent.com';
+  if (!clientId.endsWith(suffix)) return null;
+  const prefix = clientId.slice(0, -suffix.length);
+  return prefix ? `com.googleusercontent.apps.${prefix}` : null;
+}
+
 function getRedirectUri(): string {
-  if (process.env.EXPO_PUBLIC_GOOGLE_REDIRECT_URI) {
-    return process.env.EXPO_PUBLIC_GOOGLE_REDIRECT_URI;
+  if (Platform.OS === 'web') {
+    return googleWebRedirect(
+      window.location.origin,
+      env.IS_DEV,
+      process.env.EXPO_PUBLIC_GOOGLE_REDIRECT_URI
+    );
   }
 
-  if (Platform.OS === 'web') {
-    if (typeof window !== 'undefined' && window.location) {
-      return window.location.origin || `${window.location.protocol}//${window.location.host}`;
+  if (Platform.OS === 'ios' && env.GOOGLE_IOS_CLIENT_ID) {
+    const scheme = toReversedClientScheme(env.GOOGLE_IOS_CLIENT_ID);
+    if (scheme) {
+      return AuthSession.makeRedirectUri({ native: `${scheme}:/oauthredirect` });
     }
-    return 'http://localhost:8081';
   }
+
+  if (Platform.OS === 'android' && env.GOOGLE_ANDROID_CLIENT_ID) {
+    const scheme = toReversedClientScheme(env.GOOGLE_ANDROID_CLIENT_ID);
+    if (scheme) {
+      return AuthSession.makeRedirectUri({ native: `${scheme}:/oauthredirect` });
+    }
+  }
+
   return AuthSession.makeRedirectUri({
     scheme: 'econexus',
   });
 }
 
+export interface GoogleEnrollment {
+  initialRole?: string;
+  submit: (role: PublicEnrollmentRole, partner?: PartnerDetails) => Promise<void>;
+  cancel: () => void;
+}
+
 export interface UseGoogleAuthResult {
+  enrollment?: GoogleEnrollment;
   promptGoogleSignIn: (keepSignedIn?: boolean, role?: string) => Promise<void>;
   isLoading: boolean;
   error: string | null;
@@ -80,6 +131,7 @@ export function useGoogleAuth(options?: {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const [enrollment, setEnrollment] = useState<GoogleEnrollment>();
   const onIdentity = options?.onIdentity;
   const isConfigured = isPlatformConfigured(Boolean(onIdentity));
 
@@ -87,23 +139,58 @@ export function useGoogleAuth(options?: {
     async (keepSignedIn = true, role?: string): Promise<void> => {
       setError(null);
       setLoading(true);
+      const nativeGoogle = getNativeGoogleSignin();
+
+      // Keep the provider proof in memory only while a new account is being completed.
+      const authenticate = async (idToken: string, nonce?: string) => {
+        try {
+          if (nonce) await signInWithGoogle(idToken, keepSignedIn, role, nonce);
+          else await signInWithGoogle(idToken, keepSignedIn, role);
+        } catch (err) {
+          if (!axios.isAxiosError(err) || err.response?.data?.code !== 'GOOGLE_ENROLLMENT_REQUIRED') {
+            throw err;
+          }
+          setEnrollment({
+            initialRole: role,
+            cancel: () => setEnrollment(undefined),
+            submit: async (selectedRole, partner) => {
+              await signInWithGoogle(idToken, keepSignedIn, selectedRole, nonce, partner);
+              setEnrollment(undefined);
+            },
+          });
+        }
+      };
 
       let cancelledCode: string | undefined;
       try {
-        const useAuthSession = Platform.OS === 'web' || Boolean(onIdentity);
-        if (!useAuthSession && !hasNativeSignIn()) {
-          setError('Use email sign-in in this app. Google Sign-In requires an EcoNexus build with Google support.');
-          return;
-        }
+        const useAuthSession = Platform.OS === 'web' || Boolean(onIdentity) || !nativeGoogle;
         if (!isPlatformConfigured(Boolean(onIdentity))) {
-          throw new Error(
-            'Google Sign-In is not configured for this platform. Please use email sign-in.'
-          );
+          setError('Google Sign-In is not configured for this platform. Please use email sign-in.');
+          return;
         }
 
         if (useAuthSession) {
           const activeClientId = getGoogleClientId();
           const redirectUri = getRedirectUri();
+          if (Platform.OS === 'web') {
+            const callbackOrigin = new URL(redirectUri).origin;
+            if (callbackOrigin !== window.location.origin) {
+              if (!onIdentity && env.IS_DEV && redirectUri === GOOGLE_DEV_ORIGIN) {
+                // Switch before opening Google's popup. Only carry the enrollment role.
+                window.location.assign(googleStartUrl(role));
+              } else {
+                setError('Open EcoNexus at ' + callbackOrigin + ' to use Google sign-in.');
+              }
+              return;
+            }
+            if (window.isSecureContext === false) {
+              setError(
+                'For Google sign-in, open ' + GOOGLE_DEV_ORIGIN +
+                ' on the development computer or use an authorized HTTPS site.'
+              );
+              return;
+            }
+          }
           const nonce = Crypto.randomUUID();
           const request = await AuthSession.loadAsync(
             {
@@ -134,7 +221,7 @@ export function useGoogleAuth(options?: {
               throw new Error('No ID token returned from Google.');
             }
             if (onIdentity) await onIdentity(idToken, nonce);
-            else await signInWithGoogle(idToken, keepSignedIn, role, nonce);
+            else await authenticate(idToken, nonce);
             return;
           }
           if (result.type === 'error') {
@@ -143,10 +230,7 @@ export function useGoogleAuth(options?: {
           return;
         }
 
-        // Expo Go does not include the native module required during package initialization.
-        const { GoogleSignin, statusCodes } =
-          require('@react-native-google-signin/google-signin') as typeof import('@react-native-google-signin/google-signin');
-        cancelledCode = statusCodes.SIGN_IN_CANCELLED;
+        const { GoogleSignin } = nativeGoogle;
         GoogleSignin.configure({
           webClientId: env.GOOGLE_WEB_CLIENT_ID,
           iosClientId: env.GOOGLE_IOS_CLIENT_ID || undefined,
@@ -166,10 +250,10 @@ export function useGoogleAuth(options?: {
           throw new Error('No ID token returned from Google.');
         }
 
-        await signInWithGoogle(idToken, keepSignedIn, role);
+        await authenticate(idToken);
       } catch (err: unknown) {
         const code = (err as { code?: string } | null)?.code;
-        if (cancelledCode && code === cancelledCode) {
+        if (nativeGoogle && code === nativeGoogle.statusCodes.SIGN_IN_CANCELLED) {
           return;
         }
         setError(mapApiError(err, 'Failed to sign in with Google.'));
@@ -182,6 +266,7 @@ export function useGoogleAuth(options?: {
 
   return {
     promptGoogleSignIn,
+    enrollment,
     isLoading: loading,
     error,
     clearError: () => setError(null),

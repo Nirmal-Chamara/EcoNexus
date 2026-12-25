@@ -2,14 +2,12 @@ import React, { useState, useCallback } from 'react';
 import {
   Alert,
   Linking,
-  Modal,
   RefreshControl,
-  ScrollView,
   StyleSheet,
   TextInput,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { DashboardSheet } from '../../components/common/DashboardSheet';
 import { useFocusEffect } from '@react-navigation/native';
 import { apiClient } from '../../services/api';
 import { errorMessage } from '../../services/waste.service';
@@ -58,7 +56,6 @@ export type Panel =
   | 'Donate / Reuse'
   | 'Voucher Perks'
   | 'Past Activity'
-  | 'Notifications'
   | 'Active Pickups';
 
 function useDirectory<T>(path: string) {
@@ -530,60 +527,39 @@ export function HomePanel({
   list: () => void;
   explore: () => void;
 }) {
-  const rows = home.data?.requests.filter(
-    (p) => panel === 'Notifications' || finished(p) === (panel === 'Past Activity')
-  );
+  const rows = home.data?.requests.filter((p) => finished(p) === (panel === 'Past Activity'));
   return (
-    <Modal visible onRequestClose={close} animationType="slide">
-      <SafeAreaView style={s.page}>
-        <View style={s.heading}>
-          <AppText variant="section">{panel}</AppText>
-          <Button label="Done" variant="linkText" onPress={close} />
-        </View>
-        <ScrollView
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={s.content}
-          refreshControl={
-            panel === 'Donate / Reuse' || panel === 'Recycling Guide' ? undefined : (
-              <RefreshControl refreshing={home.loading} onRefresh={home.reload} />
-            )
-          }
-        >
-          {panel === 'Recycling Guide' ? (
-            <Guide list={list} explore={explore} />
-          ) : panel === 'Donate / Reuse' ? (
-            <Exchange />
-          ) : panel === 'Voucher Perks' ? (
-            <Vouchers home={home} />
-          ) : (
-            <>
-              {panel === 'Notifications' && (
-                <AppText variant="muted">Latest pickup updates</AppText>
-              )}
-              {!!home.error && <Button label="Retry" onPress={home.reload} />}
-              {rows?.length === 0 && <AppText>No pickups here yet.</AppText>}
-              {rows?.map((p) => (
-                <View key={p.id} style={s.stack}>
-                  <AppText variant="caption">{new Date(p.updated_at).toLocaleString()}</AppText>
-                  <PickupCard item={p} track={track} />
-                </View>
-              ))}
-            </>
-          )}
-        </ScrollView>
-      </SafeAreaView>
-    </Modal>
+    <DashboardSheet
+      title={panel}
+      close={close}
+      refreshControl={
+        panel === 'Donate / Reuse' || panel === 'Recycling Guide' ? undefined : (
+          <RefreshControl refreshing={home.loading} onRefresh={home.reload} />
+        )
+      }
+    >
+      {panel === 'Recycling Guide' ? (
+        <Guide list={list} explore={explore} />
+      ) : panel === 'Donate / Reuse' ? (
+        <Exchange />
+      ) : panel === 'Voucher Perks' ? (
+        <Vouchers home={home} />
+      ) : (
+        <>
+          {!!home.error && <Button label="Retry" onPress={home.reload} />}
+          {rows?.length === 0 && <AppText>No pickups here yet.</AppText>}
+          {rows?.map((p) => (
+            <View key={p.id} style={s.stack}>
+              <AppText variant="caption">{new Date(p.updated_at).toLocaleString()}</AppText>
+              <PickupCard item={p} track={track} />
+            </View>
+          ))}
+        </>
+      )}
+    </DashboardSheet>
   );
 }
 const s = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.background },
-  heading: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 18,
-  },
-  content: { padding: 18, gap: 15, paddingBottom: 50 },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 9 },
   input: {
     borderRadius: 14,

@@ -1,15 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
-import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  TouchableOpacity,
-  KeyboardAvoidingView,
-  Platform,
-  Alert,
-} from 'react-native';
+import { Alert, StyleSheet, Text, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useNavigation } from '@react-navigation/native';
 import { useForm, Controller } from 'react-hook-form';
 import { z } from 'zod';
@@ -17,9 +9,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useAuth } from '../../hooks/useAuth';
 import { userService } from '../../services/user.service';
 import { FormInput } from '../../components/forms/FormInput';
-import { Button } from '../../components/common/Button';
-import { colors } from '../../theme/colors';
-import { typography } from '../../theme/typography';
+import { ProfileForm } from './ProfileForm';
 import { mapApiError } from '../../utils/errorMapper';
 import { editProfileSchema, editProfileSchemaForPhone } from '../../schemas/contact.schema';
 
@@ -37,6 +27,7 @@ export default function EditProfileScreen() {
     handleSubmit,
     reset,
     setError,
+    setFocus,
     formState: { errors, isDirty, dirtyFields },
   } = useForm<EditProfileForm>({
     resolver: zodResolver(editProfileSchemaForPhone(user?.phone ?? '')),
@@ -97,204 +88,94 @@ export default function EditProfileScreen() {
     }
   };
 
+  const initials = (user?.name ?? '')
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((word) => word[0]?.toUpperCase())
+    .join('') || 'U';
+
   return (
-    <KeyboardAvoidingView
-      style={styles.flex}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    <ProfileForm
+      title="Edit Profile"
+      heading="Personal Information"
+      description="Update your name and phone number."
+      badge={<Text style={styles.initials}>{initials}</Text>}
+      submitTitle={isSaving ? 'Saving\u2026' : 'Save Changes'}
+      onSubmit={() => void handleSubmit(onSubmit)()}
+      saving={isSaving}
+      disabled={!isDirty}
+      testID="edit-profile"
+      submitTestID="edit-profile-save-btn"
     >
-      <ScrollView
-        style={styles.screen}
-        contentContainerStyle={styles.container}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-      >
-        {/* ── Header ───────────────────────────── */}
-        <View style={styles.header}>
-          <TouchableOpacity
-            onPress={() => navigation.goBack()}
-            style={styles.backBtn}
-            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-            testID="edit-profile-back-btn"
-          >
-            <Text style={styles.backIcon}>‹</Text>
-          </TouchableOpacity>
-          <Text style={styles.headerTitle}>Edit Profile</Text>
-          <View style={styles.headerSpacer} />
-        </View>
-
-        {/* ── Avatar Preview ───────────────────── */}
-        <View style={styles.avatarSection}>
-          <View style={styles.avatarRing}>
-            <View style={styles.avatar}>
-              <Text style={styles.avatarInitials}>
-                {(user?.name ?? 'U')
-                  .trim()
-                  .split(' ')
-                  .slice(0, 2)
-                  .map((w) => w[0]?.toUpperCase() ?? '')
-                  .join('')}
-              </Text>
-            </View>
-          </View>
-          <Text style={styles.avatarHint}>Profile picture coming soon</Text>
-        </View>
-
-        {/* ── Form ─────────────────────────────── */}
-        <View style={styles.formCard}>
-          <Text style={styles.formSection}>Personal Information</Text>
-
-          <Controller
-            control={control}
-            name="name"
-            render={({ field: { onChange, onBlur, value } }) => (
-              <FormInput
-                label="Full Name"
-                placeholder="Your full name"
-                value={value}
-                onChangeText={onChange}
-                onBlur={onBlur}
-                error={errors.name?.message}
-                autoCapitalize="words"
-                returnKeyType="next"
-                testID="edit-profile-name-input"
-              />
-            )}
+      <Controller
+        control={control}
+        name="name"
+        render={({ field: { onChange, onBlur, value, ref } }) => (
+          <FormInput
+            ref={ref}
+            label="Full Name"
+            icon="person-outline"
+            placeholder="Your full name"
+            value={value}
+            onChangeText={onChange}
+            onBlur={onBlur}
+            error={errors.name?.message}
+            autoCapitalize="words"
+            returnKeyType="next"
+            onSubmitEditing={() => setFocus('phone')}
+            testID="edit-profile-name-input"
           />
+        )}
+      />
 
-          <Controller
-            control={control}
-            name="phone"
-            render={({ field: { onChange, onBlur, value } }) => (
-              <FormInput
-                label="Phone Number (optional)"
-                accessibilityHint="Include your country code. Saving a number does not verify ownership."
-                placeholder="+94 77 123 4567"
-                value={value}
-                onChangeText={onChange}
-                onBlur={onBlur}
-                error={errors.phone?.message}
-                keyboardType="phone-pad"
-                returnKeyType="done"
-                testID="edit-profile-phone-input"
-              />
-            )}
+      <Controller
+        control={control}
+        name="phone"
+        render={({ field: { onChange, onBlur, value, ref } }) => (
+          <FormInput
+            ref={ref}
+            label="Phone Number (optional)"
+            icon="call-outline"
+            accessibilityHint="Include your country code. Saving a number does not verify ownership."
+            placeholder="+94 77 123 4567"
+            value={value}
+            onChangeText={onChange}
+            onBlur={onBlur}
+            error={errors.phone?.message}
+            keyboardType="phone-pad"
+            returnKeyType="done"
+            testID="edit-profile-phone-input"
           />
+        )}
+      />
 
-          {/* Read-only email */}
-          <View style={styles.readonlyField}>
-            <Text style={styles.readonlyLabel}>Email Address</Text>
-            <View style={styles.readonlyValue}>
-              <Text style={styles.readonlyText}>{user?.email}</Text>
-              <Text style={styles.lockedIcon}>🔒</Text>
-            </View>
-            <Text style={styles.readonlyHint}>
-              Email cannot be changed. Contact support if needed.
-            </Text>
-          </View>
+      <View>
+        <Text style={styles.label}>Email Address</Text>
+        <View style={styles.emailRow}>
+          <Ionicons name="mail-outline" size={19} color="#64748B" />
+          <Text selectable style={styles.email}>{user?.email}</Text>
+          <Ionicons name="lock-closed-outline" size={17} color="#64748B" />
         </View>
-
-        {/* ── Actions ──────────────────────────── */}
-        <View style={styles.actions}>
-          <Button
-            title={isSaving ? 'Saving…' : 'Save Changes'}
-            onPress={() => void handleSubmit(onSubmit)()}
-            loading={isSaving}
-            disabled={!isDirty}
-            testID="edit-profile-save-btn"
-          />
-          <Button
-            title="Cancel"
-            variant="ghost"
-            onPress={() => navigation.goBack()}
-            style={styles.cancelBtn}
-            testID="edit-profile-cancel-btn"
-          />
-        </View>
-      </ScrollView>
-    </KeyboardAvoidingView>
+        <Text style={styles.hint}>Contact support to change your email address.</Text>
+      </View>
+    </ProfileForm>
   );
 }
 
-// ─── Styles ───────────────────────────────────────────────────────────────────
 const styles = StyleSheet.create({
-  flex: { flex: 1 },
-  screen: { flex: 1, backgroundColor: colors.background },
-  container: { paddingBottom: 48 },
-
-  // Header
-  header: {
+  initials: { fontSize: 18, fontWeight: '800', color: '#047857' },
+  label: { fontSize: 14, fontWeight: '600', color: '#1F2937', marginBottom: 7 },
+  emailRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingTop: 52,
-    paddingBottom: 12,
-    paddingHorizontal: 24,
-  },
-  backBtn: { width: 36, alignItems: 'flex-start' },
-  backIcon: { fontSize: 30, color: colors.textPrimary, lineHeight: 34 },
-  headerTitle: { ...typography.h2, color: colors.textPrimary, flex: 1, textAlign: 'center' },
-  headerSpacer: { width: 36 },
-
-  // Avatar
-  avatarSection: { alignItems: 'center', paddingVertical: 24 },
-  avatarRing: {
-    width: 88,
-    height: 88,
-    borderRadius: 44,
-    borderWidth: 2.5,
-    borderColor: colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 10,
-  },
-  avatar: {
-    width: 74,
-    height: 74,
-    borderRadius: 37,
-    backgroundColor: colors.primaryMuted + '33',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarInitials: { fontSize: 26, fontWeight: '700', color: colors.primary },
-  avatarHint: { ...typography.caption, color: colors.textMuted },
-
-  // Form Card
-  formCard: {
-    marginHorizontal: 24,
-    backgroundColor: colors.surface,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: 20,
-    marginBottom: 24,
-  },
-  formSection: {
-    ...typography.label,
-    color: colors.textMuted,
-    textTransform: 'uppercase',
-    letterSpacing: 0.7,
-    marginBottom: 16,
-  },
-
-  // Read-only field
-  readonlyField: { marginBottom: 4 },
-  readonlyLabel: { ...typography.label, color: colors.textSecondary, marginBottom: 6 },
-  readonlyValue: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: colors.surfaceAlt,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: colors.border,
+    gap: 10,
+    minHeight: 50,
     paddingHorizontal: 14,
-    paddingVertical: 14,
-    opacity: 0.7,
+    paddingVertical: 10,
+    borderRadius: 14,
+    backgroundColor: '#F3F4F6',
   },
-  readonlyText: { ...typography.body, color: colors.textMuted },
-  lockedIcon: { fontSize: 16 },
-  readonlyHint: { ...typography.caption, color: colors.textMuted, marginTop: 4, marginLeft: 2 },
-
-  // Actions
-  actions: { paddingHorizontal: 24, gap: 8 },
-  cancelBtn: { marginTop: 0 },
+  email: { flex: 1, fontSize: 15, color: '#4B5563' },
+  hint: { fontSize: 13, lineHeight: 18, marginTop: 6, color: '#4B5563' },
 });

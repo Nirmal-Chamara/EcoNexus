@@ -19,6 +19,9 @@ import {
   saveEnrollmentRole,
   clearEnrollmentRole,
 } from '../services/appPreferences';
+import { Toast } from '../components/ui/Feedback';
+import { googleStartIntent } from './googleWeb';
+import { env } from '../config/env';
 import type { EnrollmentRole } from './enrollment';
 import { getRootFlow } from './rootFlow';
 import { linking } from './linking';
@@ -37,6 +40,7 @@ export default function RootNavigator() {
   const [onboardingSeen, setOnboardingSeen] = React.useState<boolean | null>(null);
   const [ftueStep, setFtueStep] = React.useState<'onboarding' | 'roleSelection'>('onboarding');
   const [enrollmentRole, setEnrollmentRole] = React.useState<EnrollmentRole | null>(null);
+  const [showGoogleHint, setShowGoogleHint] = React.useState(false);
   const [recoveryToken, setRecoveryToken] = React.useState<string | null>(null);
   const [emailToken, setEmailToken] = React.useState<string | null>(null);
   useEffect(() => { if (user?.emailVerified) setEmailToken(null); }, [user?.emailVerified]);
@@ -60,6 +64,18 @@ export default function RootNavigator() {
 
   useEffect(() => {
     if (status !== 'signedOut' || onboardingSeen !== null) return;
+    if (Platform.OS === 'web' && env.IS_DEV) {
+      const url = new URL(window.location.href);
+      const intent = googleStartIntent(url);
+      if (intent) {
+        url.searchParams.delete('googleStart');
+        window.history.replaceState(window.history.state, '', url.href);
+        setEnrollmentRole(intent === 'login' ? null : intent);
+        setShowGoogleHint(true);
+        setOnboardingSeen(true);
+        return;
+      }
+    }
     let active = true;
     Promise.all([hasSeenOnboarding(), getEnrollmentRole()])
       .then(([seen, role]) => {
@@ -78,6 +94,7 @@ export default function RootNavigator() {
 
   useEffect(() => {
     if (status !== 'signedIn') return;
+    setShowGoogleHint(false);
     setEnrollmentRole(null);
     setOnboardingSeen(true);
     void clearEnrollmentRole();
@@ -177,7 +194,17 @@ export default function RootNavigator() {
 
   return (
     <NavigationContainer key={transitionKey} linking={linking}>
-      <View style={styles.flow}>{screen}</View>
+      <Animated.View style={[styles.flow, { opacity }]}>
+        {showGoogleHint && flow === 'signed-out' && (
+          <Toast
+            visible
+            message='EcoNexus switched to localhost:8081. Select "Continue with Google" again to sign in.'
+            duration={10000}
+            onDismiss={() => setShowGoogleHint(false)}
+          />
+        )}
+        {screen}
+      </Animated.View>
     </NavigationContainer>
   );
 }

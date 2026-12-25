@@ -7,7 +7,7 @@ import React, {
   useRef,
 } from 'react';
 import axios from 'axios';
-import type { AuthUser, LoginInput, RegisterInput } from '../types/user';
+import type { AuthUser, LoginInput, RegisterInput, PartnerDetails } from '../types/user';
 import { authService } from '../services/auth.service';
 import { tokenStorage, subscribeAccessToken } from '../services/tokenStorage';
 import { registerForceLogoutHandler, logoutReasonForError } from '../services/api';
@@ -94,8 +94,8 @@ export interface AuthContextValue {
   /** Sign out the current user and revoke tokens */
   signOut: () => Promise<void>;
   /** Sign in or register with Google OAuth ID token */
-  signInWithGoogle: (idToken: string, keepSignedIn?: boolean, role?: string, nonce?: string) => Promise<void>;
-  loginWithGoogle?: (idToken: string, keepSignedIn?: boolean, role?: string, nonce?: string) => Promise<void>;
+  signInWithGoogle: (idToken: string, keepSignedIn?: boolean, role?: string, nonce?: string, partner?: PartnerDetails) => Promise<void>;
+  loginWithGoogle?: (idToken: string, keepSignedIn?: boolean, role?: string, nonce?: string, partner?: PartnerDetails) => Promise<void>;
   /** Reload the authenticated profile from the server. */
   refreshUser: () => Promise<void>;
   /** Update the local user profile state after a profile edit */
@@ -244,9 +244,9 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
   // ─── Sign In with Google ────────────────────
   const signInWithGoogle = useCallback(
-    async (idToken: string, keepSignedIn = true, role?: string, nonce?: string): Promise<void> => {
+    async (idToken: string, keepSignedIn = true, role?: string, nonce?: string, partner?: PartnerDetails): Promise<void> => {
       const version = ++sessionVersion.current;
-      const data = await authService.loginWithGoogle(idToken, role, nonce);
+      const data = await authService.loginWithGoogle(idToken, role, nonce, partner);
       if (version !== sessionVersion.current) return;
       socketService.disconnect();
       await tokenStorage.setKeepSignedIn(keepSignedIn);

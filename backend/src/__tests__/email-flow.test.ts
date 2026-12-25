@@ -112,6 +112,34 @@ it('new local enrollment receives a restricted session and a durable verificatio
     expect.any(Array)
   );
 });
+it.each(['COLLECTOR', 'RECYCLING_CENTER'] as const)(
+  'saves registration details alongside a new %s account',
+  async role => {
+    await AuthService.register({
+      name: 'Alex', email: user.email, password: 'Password123', role,
+      organizationName: 'Green', registrationNo: 'REG-1', documentUrl: 'https://example.org/doc',
+    });
+    expect(query).toHaveBeenCalledWith(
+      expect.stringContaining('INSERT INTO users'),
+      expect.arrayContaining([role, 'PENDING_VERIFICATION'])
+    );
+    expect(query).toHaveBeenCalledWith(
+      expect.stringContaining('INSERT INTO verification_requests'),
+      [user.id, role, 'Green', 'REG-1', 'https://example.org/doc']
+    );
+    expect(query).toHaveBeenLastCalledWith('COMMIT');
+  }
+);
+
+it('rolls back local partner registration when a document is missing', async () => {
+  await expect(AuthService.register({
+    name: 'Alex', email: user.email, password: 'Password123', role: 'COLLECTOR',
+    organizationName: 'Green', registrationNo: 'REG-1',
+  })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+  expect(query).not.toHaveBeenCalledWith('COMMIT');
+  expect(query).toHaveBeenLastCalledWith('ROLLBACK');
+});
+
 it('rolls back challenge issuance if the durable outbox insert fails', async () => {
   const implementation = query.getMockImplementation()!;
   query.mockImplementation(async (...args) => {

@@ -61,6 +61,43 @@ beforeEach(() => {
     .mocked(pool.connect)
     .mockResolvedValue({ query, release: jest.fn() } as never);
 });
+it('returns the submitted registration details and email state on both admin screens', async () => {
+  const row = {
+    id: applicationId,
+    user_id: targetId,
+    user_name: 'Alex',
+    requested_role: 'COLLECTOR',
+    status: 'PENDING',
+    email_verified: true,
+    organization_name: 'Eco',
+    registration_no: 'REG-123',
+    document_url: 'https://example.org/registration',
+  };
+  jest.mocked(pool.query).mockImplementation(async (sql: unknown) => {
+    const text = String(sql);
+    if (text.includes('JOIN users u ON v.user_id')) {
+      return { rows: [row, { ...row, id: 'incomplete', document_url: null, organization_name: null }] } as never;
+    }
+    if (text.includes('FROM verification_requests')) return { rows: [{ count: 2 }] } as never;
+    if (text.includes('FROM users WHERE id')) return { rows: [actor] } as never;
+    return { rows: [] } as never;
+  });
+
+  const dashboard = await request(app).get('/admin/dashboard').set('Authorization', 'Bearer ' + token());
+  expect(dashboard.status).toBe(200);
+  const [complete, incomplete] = dashboard.body.data.priorityVerifications;
+  expect(complete).toMatchObject({
+    id: applicationId, emailVerified: true, registrationNo: 'REG-123', documentUrl: row.document_url,
+  });
+  expect(incomplete).toMatchObject({ organizationName: null, documentUrl: null, documents: [] });
+
+  const queue = await request(app).get('/admin/verifications').set('Authorization', 'Bearer ' + token());
+  expect(queue.status).toBe(200);
+  expect(queue.body.data[0]).toMatchObject({
+    id: applicationId, emailVerified: true, registration_no: 'REG-123', document_url: row.document_url,
+  });
+});
+
 it('blocks direct partner activation even with an authenticated administrator', async () => {
   const response = await request(app)
     .patch(`/admin/users/${targetId}/status`)

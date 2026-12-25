@@ -1,6 +1,8 @@
 import type { NavigatorScreenParams } from '@react-navigation/native';
 import type { AdminVerificationsStackParamList } from './AdminStackNavigator';
 import React from 'react';
+import type { NavigatorScreenParams } from '@react-navigation/native';
+import type { AdminVerificationsStackParamList } from './AdminStackNavigator';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import ReportsScreen from '../screens/admin/ReportsScreen';
 import {

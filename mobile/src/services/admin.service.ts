@@ -95,16 +95,14 @@ export interface PriorityVerificationItem {
   name: string;
   email: string;
   phone?: string;
-  requestedRole: UserRole;
-  organizationName: string;
+  requestedRole: VerificationRequest['requested_role'];
+  organizationName: string | null;
+  registrationNo: string | null;
+  emailVerified: boolean;
   vehicleInfo?: string;
   status: VerificationStatus;
   createdAt: string;
-  documentUrl?: string;
-  documents?: string[];
-  evidenceVersion?: string | null;
-  registrationNo?: string | null;
-  organization?: string | null;
+  documentUrl: string | null;
 }
 
 export interface MaterialVolumeFlowItem {

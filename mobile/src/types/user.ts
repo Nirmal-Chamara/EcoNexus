@@ -13,7 +13,8 @@ export interface UserSummary {
   role: UserRole;
   status: AccountStatus;
   emailVerified?: boolean;
-  /** Optional until the backend includes the latest verification review note in /users/me. */
+  /** Undefined before /users/me loads, null if no credentials are missing. */
+  incompleteVerification?: { organizationName: string; registrationNo: string } | null;
   rejectionReason?: string | null;
   organization_name?: string | null;
 }
@@ -35,16 +36,18 @@ export interface LoginInput {
   password: string;
 }
 
-export interface RegisterInput {
-  pickupAddress?: string;
-  permitNumber?: string;
-  documents?: import('expo-document-picker').DocumentPickerAsset[];
+export interface PartnerDetails {
+  organizationName: string;
+  registrationNo: string;
+  documentUrl: string;
+}
+
+export interface RegisterInput extends Partial<PartnerDetails> {
   name: string;
   email: string;
   password: string;
   role: PublicEnrollmentRole;
   phone?: string;
-  organizationName?: string;
 }
 
 export interface AuthResponse {

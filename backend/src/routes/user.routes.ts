@@ -9,12 +9,19 @@ import {
 } from '../validators/user.validator';
 import { authLimiter } from '../middleware/rateLimiter.middleware';
 
+import { completeVerificationSchema } from '../validators/auth.validator';
+
 const router = Router();
 
 // All self-service routes require authentication
 router.use(authenticate);
 
 router.get('/me', UserController.getMe);
+router.patch(
+  '/me/verification',
+  validateRequest(completeVerificationSchema),
+  UserController.completeVerification
+);
 router.get('/me/sign-in-methods', UserController.getSignInMethods);
 router.post(
   '/me/google-link',

@@ -17,10 +17,11 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
 import { useAuth } from '../../hooks/useAuth';
+import GoogleRegistration from './GoogleRegistration';
 import { useGoogleAuth } from '../../hooks/useGoogleAuth';
 import { Button } from '../../components/common/Button';
+import GoogleSignInButton from '../../components/common/GoogleSignInButton';
 import { MintBackground, MintBrand } from '../../components/common/MintArtwork';
-import GoogleLogo from '../../components/common/GoogleLogo';
 import { Toast } from '../../components/ui';
 import { colors, radii, spacing } from '../../theme';
 import { loginSchema } from '../../schemas/auth.schema';
@@ -40,6 +41,7 @@ export default function LoginScreen({ navigation }: Props) {
   const insets = React.useContext(SafeAreaInsetsContext);
   const { signIn, logoutReason, dismissLogoutReason } = useAuth();
   const {
+    enrollment,
     promptGoogleSignIn,
     isLoading: isGoogleLoading,
     error: googleError,
@@ -99,6 +101,8 @@ export default function LoginScreen({ navigation }: Props) {
     }
   };
 
+  if (enrollment) return <GoogleRegistration enrollment={enrollment} />;
+
   return (
     <KeyboardAvoidingView
       style={styles.flex}
@@ -157,8 +161,8 @@ export default function LoginScreen({ navigation }: Props) {
               logoutReason === 'SUSPENDED'
                 ? 'Your account is suspended or disabled. Contact support.'
                 : logoutReason === 'SIGN_IN_METHOD_CHANGED'
-                ? 'Google is connected. Please sign in again with Google or your password.'
-                : 'Your session has expired. Please sign in again.'
+                  ? 'Google is connected. Please sign in again with Google or your password.'
+                  : 'Your session has expired. Please sign in again.'
             }
           />
         )}
@@ -177,18 +181,10 @@ export default function LoginScreen({ navigation }: Props) {
 
         {/* Social Authentication */}
         <View style={styles.socialButtonsGroup}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Continue with Google"
-            style={styles.socialButton}
+          <GoogleSignInButton
+            loading={isGoogleLoading}
             onPress={() => promptGoogleSignIn(keepSignedIn)}
-            disabled={isGoogleLoading}
-          >
-            <GoogleLogo size={20} />
-            <Text style={styles.socialButtonText}>
-              {isGoogleLoading ? 'Connecting...' : 'Continue with Google'}
-            </Text>
-          </Pressable>
+          />
         </View>
 
         {/* Divider */}
@@ -215,7 +211,12 @@ export default function LoginScreen({ navigation }: Props) {
               name="email"
               render={({ field: { onChange, onBlur, value } }) => (
                 <View style={[styles.inputBox, errors.email && styles.inputBoxError]}>
-                  <Ionicons name="mail-outline" size={19} color="#9CA3AF" style={styles.inputLeadingIcon} />
+                  <Ionicons
+                    name="mail-outline"
+                    size={19}
+                    color="#9CA3AF"
+                    style={styles.inputLeadingIcon}
+                  />
                   <TextInput
                     ref={undefined}
                     value={value}
@@ -231,7 +232,10 @@ export default function LoginScreen({ navigation }: Props) {
                     returnKeyType="next"
                     accessibilityLabel="Email address"
                     accessibilityHint={
-                      ['Email address', errors.email?.message || (emailIsValid ? 'Valid' : undefined)]
+                      [
+                        'Email address',
+                        errors.email?.message || (emailIsValid ? 'Valid' : undefined),
+                      ]
                         .filter(Boolean)
                         .join('. ') || undefined
                     }
@@ -264,7 +268,12 @@ export default function LoginScreen({ navigation }: Props) {
               name="password"
               render={({ field: { onChange, onBlur, value } }) => (
                 <View style={[styles.inputBox, errors.password && styles.inputBoxError]}>
-                  <Ionicons name="lock-closed-outline" size={19} color="#9CA3AF" style={styles.inputLeadingIcon} />
+                  <Ionicons
+                    name="lock-closed-outline"
+                    size={19}
+                    color="#9CA3AF"
+                    style={styles.inputLeadingIcon}
+                  />
                   <TextInput
                     ref={passwordRef}
                     value={value}
@@ -349,11 +358,11 @@ export default function LoginScreen({ navigation }: Props) {
           <Pressable
             onPress={() => navigation?.navigate('Register', { partner: true })}
             accessibilityRole="button"
-            accessibilityLabel="Log In to Collector or Facility Partner Portal"
+            accessibilityLabel="Register as a collector or recycling center"
             style={styles.partnerPillButton}
           >
             <Ionicons name="business-outline" size={16} color="#059669" />
-            <Text style={styles.partnerPillText}>Log In to Collector / Facility Partner Portal &gt;</Text>
+            <Text style={styles.partnerPillText}>Register as a collector or recycling center</Text>
           </Pressable>
         </View>
 
@@ -374,13 +383,10 @@ export default function LoginScreen({ navigation }: Props) {
               🚛 Collector Partner Sign In →
             </Text>
           </Pressable>
-
         </View>
 
         {/* Security Footnote */}
-        <Text style={styles.securityFootnote}>
-          🔒 256-Bit SSL Encrypted  •  ISO 14001 Certified
-        </Text>
+        <Text style={styles.securityFootnote}>🔒 256-Bit SSL Encrypted • ISO 14001 Certified</Text>
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -461,28 +467,6 @@ const styles = StyleSheet.create({
   socialButtonsGroup: {
     gap: spacing.sm,
     marginTop: spacing.xs,
-  },
-  socialButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-    borderRadius: 24,
-    minHeight: 48,
-    paddingHorizontal: spacing.md,
-    gap: spacing.sm,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.03,
-    shadowRadius: 2,
-    elevation: 1,
-  },
-  socialButtonText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#1F2937',
   },
 
   // Divider

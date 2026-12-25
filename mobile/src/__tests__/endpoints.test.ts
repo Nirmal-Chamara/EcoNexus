@@ -77,3 +77,20 @@ test('profile unwraps data; admin lists preserve pagination', async () => {
   mockRequest.mockResolvedValueOnce({ data: payload });
   expect(await adminApi.getUsers()).toEqual(payload);
 });
+
+test('Google login checks for an existing account before choosing a role', async () => {
+  await authApi.loginWithGoogle('token');
+  expect(mockRequest).toHaveBeenCalledWith('POST', '/auth/google', {
+    idToken: 'token', role: 'USER', signInOnly: true,
+  });
+});
+
+test('Google enrollment and pending account completion send the same partner details', async () => {
+  const partner = { organizationName: 'Green', registrationNo: '123', documentUrl: 'https://example.org/doc' };
+  await authApi.loginWithGoogle('token', 'center', 'request-nonce-123456789', partner);
+  expect(mockRequest).toHaveBeenCalledWith('POST', '/auth/google', {
+    idToken: 'token', role: 'RECYCLING_CENTER', nonce: 'request-nonce-123456789', partner,
+  });
+  await usersApi.completeVerification(partner);
+  expect(mockRequest).toHaveBeenCalledWith('PATCH', '/users/me/verification', partner);
+});

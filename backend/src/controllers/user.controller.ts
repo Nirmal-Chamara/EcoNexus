@@ -2,12 +2,22 @@ import { Request, Response, NextFunction } from 'express';
 import type { PoolClient } from 'pg';
 import { pool } from '../config/database';
 import { env } from '../config/env';
-import { AccountPolicyService } from '../services/account-policy.service';
+import { AccountPolicyService, isCompleteApplication } from '../services/account-policy.service';
 import { IdentityLinkService } from '../services/identity-link.service';
 import { AppError } from '../utils/AppError';
 import { hashPassword, verifyPassword } from '../utils/password';
 
 export class UserController {
+  static async completeVerification(req: Request, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) throw new AppError(401, 'Unauthorized', 'UNAUTHORIZED');
+      await AccountPolicyService.completeVerification(req.user.id, req.body);
+      res.status(200).json({ message: 'Verification details submitted' });
+    } catch (error) {
+      next(error);
+    }
+  }
+
   static async getSignInMethods(
     req: Request,
     res: Response,
@@ -64,6 +74,13 @@ export class UserController {
            (u.email_verified_at IS NOT NULL) AS "emailVerified",
            u.created_at,
            u.updated_at,
+           CASE WHEN u.status = 'PENDING_VERIFICATION' THEN (
+             SELECT json_build_object('organization_name', v.organization_name,
+               'registration_no', v.registration_no, 'document_url', v.document_url)
+             FROM verification_requests v
+             WHERE v.user_id = u.id AND v.status = 'PENDING' AND v.requested_role = u.role
+             ORDER BY v.created_at DESC, v.id DESC LIMIT 1
+           ) END AS application,
            CASE WHEN u.status = 'REJECTED' THEN (
              SELECT v.review_note
              FROM verification_requests v
@@ -80,10 +97,14 @@ export class UserController {
         throw new AppError(404, 'User not found', 'NOT_FOUND');
       }
 
+      const { application, ...profile } = result.rows[0];
       res.status(200).json({
         message: 'Profile retrieved successfully',
         data: {
-          ...result.rows[0],
+          ...profile,
+          incompleteVerification: application && !isCompleteApplication(application)
+            ? { organizationName: application.organization_name || '', registrationNo: application.registration_no || '' }
+            : null,
           emailVerified:
             env.DEV_SKIP_EMAIL_VERIFICATION || result.rows[0].emailVerified,
         },

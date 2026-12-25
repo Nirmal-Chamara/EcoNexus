@@ -64,26 +64,14 @@ describe('registerSchema', () => {
     expect(passes(registerSchema, validUser)).toBe(true);
   });
 
-  it('requires organizationName for COLLECTOR registrations', () => {
-    expect(passes(registerSchema, {
-      body: { ...validUser.body, role: 'COLLECTOR' },
-    })).toBe(false);
-    expect(passes(registerSchema, {
-      body: { ...validUser.body, role: 'COLLECTOR', organizationName: 'Eco Collectors' },
-    })).toBe(true);
-  });
-
-  it('requires organizationName for RECYCLING_CENTER registrations', () => {
-    expect(
-      passes(registerSchema, {
-        body: { ...validUser.body, role: 'RECYCLING_CENTER' },
-      })
-    ).toBe(false);
-    expect(
-      passes(registerSchema, {
-        body: { ...validUser.body, role: 'RECYCLING_CENTER', organizationName: 'Green Center' },
-      })
-    ).toBe(true);
+  it.each(['COLLECTOR', 'RECYCLING_CENTER'])('requires complete %s credentials', role => {
+    const body = { ...validUser.body, role, organizationName: 'Eco Collectors',
+      registrationNo: 'REG-123', documentUrl: 'https://example.org/document' };
+    expect(passes(registerSchema, { body })).toBe(true);
+    for (const missing of [{ organizationName: undefined }, { registrationNo: ' ' },
+      { documentUrl: undefined }, { documentUrl: 'http://example.org/document' }]) {
+      expect(passes(registerSchema, { body: { ...body, ...missing } })).toBe(false);
+    }
   });
 
   it('defaults role to USER when role is omitted', () => {
@@ -420,6 +408,14 @@ describe('processVerificationSchema (admin)', () => {
 // ---------------------------------------------------------------------------
 
 describe('googleAuthSchema', () => {
+  it('validates partner details when finalizing Google enrollment', () => {
+    const partner = { organizationName: 'Green', registrationNo: 'REG-1', documentUrl: 'https://example.org/doc' };
+    const body = { idToken: 'token', role: 'collector', partner };
+    expect(googleAuthSchema.parse({ body }).body.partner).toEqual(partner);
+    for (const invalid of [{ registrationNo: '' }, { documentUrl: 'http://example.org' }, { organizationName: '' }]) {
+      expect(passes(googleAuthSchema, { body: { ...body, partner: { ...partner, ...invalid } } })).toBe(false);
+    }
+  });
   it('accepts valid google auth payload with default role', () => {
     expect(
       passes(googleAuthSchema, {
