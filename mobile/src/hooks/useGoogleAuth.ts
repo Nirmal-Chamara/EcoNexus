@@ -219,7 +219,7 @@ export function useGoogleAuth(options?: {
             return;
           }
           if (result.type === 'error') {
-            throw new Error(result.error?.message || 'Google authentication failed.');
+            throw new Error((result.error as any)?.message || 'Google authentication failed.');
           }
           return;
         }

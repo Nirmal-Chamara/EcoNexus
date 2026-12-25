@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -7,47 +7,171 @@ import {
   TouchableOpacity,
   Alert,
   Platform,
-  Dimensions,
+  RefreshControl,
+  ActivityIndicator,
+  Share,
 } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-
-const { width } = Dimensions.get('window');
+import {
+  adminService,
+  AdminDashboardData,
+  AdminUser,
+  VerificationRequest,
+} from '../../services/admin.service';
 
 type FilterType = 'PENDING' | 'ACTIVE' | 'FLAGGED';
 
 export default function CollectorManagementScreen() {
   const [activeFilter, setActiveFilter] = useState<FilterType>('PENDING');
+  const [pendingVerifications, setPendingVerifications] = useState<VerificationRequest[]>([]);
+  const [fleetUsers, setFleetUsers] = useState<AdminUser[]>([]);
+  const [dashboardData, setDashboardData] = useState<AdminDashboardData | null>(null);
+  const [isLiveMode, setIsLiveMode] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [processingId, setProcessingId] = useState<string | null>(null);
 
-  const handleApprove = (name: string, vehicle: string) => {
-    const msg = `Hauler Approved!\n• Name: ${name}\n• Vehicle: ${vehicle}\n• Status: Issued Hauler ID & GPS Dispatch Activated.`;
-    if (Platform.OS === 'web') {
-      window.alert(msg);
-    } else {
-      Alert.alert('Hauler Activated 🎉', msg);
+  const loadFleetData = useCallback(async () => {
+    try {
+      const [verRes, usersRes, dashRes] = await Promise.all([
+        adminService.getVerifications({ status: 'PENDING', limit: 20 }).catch(() => null),
+        adminService.getUsers({ role: 'COLLECTOR', limit: 30 }).catch(() => null),
+        adminService.getDashboardMetrics().catch(() => null),
+      ]);
+
+      const collectorVerifications = (verRes?.data || []).filter(
+        (v) => v.requested_role === 'COLLECTOR'
+      );
+      if (verRes) setPendingVerifications(collectorVerifications);
+      if (usersRes?.data) setFleetUsers(usersRes.data);
+      if (dashRes?.data) setDashboardData(dashRes.data);
+
+      setIsLiveMode(Boolean(verRes || usersRes || dashRes));
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadFleetData();
+  }, [loadFleetData]);
+
+  const onRefresh = () => {
+    setRefreshing(true);
+    void loadFleetData();
+  };
+
+  const handleProcessVerification = async (
+    item: VerificationRequest,
+    status: 'APPROVED' | 'REJECTED'
+  ) => {
+    try {
+      setProcessingId(item.id);
+      const reviewNote =
+        status === 'APPROVED'
+          ? 'Approved via Logistics Command fleet compliance review'
+          : 'Application rejected pending updated fleet documentation';
+      await adminService.processVerification(item.id, { status, review_note: reviewNote });
+      setPendingVerifications((prev) => prev.filter((v) => v.id !== item.id));
+      void loadFleetData();
+
+      const msg =
+        status === 'APPROVED'
+          ? `Hauler ${item.user_name} Approved & Activated!`
+          : `Application for ${item.user_name} has been rejected.`;
+      if (Platform.OS === 'web') window.alert(msg);
+      else Alert.alert(status === 'APPROVED' ? 'Hauler Activated 🎉' : 'Application Rejected', msg);
+    } catch (e: any) {
+      const err = e?.message || 'Failed to update verification status.';
+      if (Platform.OS === 'web') window.alert(err);
+      else Alert.alert('Action Failed', err);
+    } finally {
+      setProcessingId(null);
     }
   };
 
-  const handleReject = (name: string) => {
-    const msg = `Application for ${name} has been rejected and applicant notified via SMS/email.`;
-    if (Platform.OS === 'web') {
-      window.alert(msg);
-    } else {
-      Alert.alert('Application Rejected', msg);
-    }
+  const handleApprovePreview = (name: string, vehicle: string) => {
+    const msg = `Preview Approval (${name})\n• Vehicle: ${vehicle}\n• Connect live Admin session to persist database verification.`;
+    if (Platform.OS === 'web') window.alert(msg);
+    else Alert.alert('Hauler Preview 🎉', msg);
   };
 
-  const handleDownloadAudit = () => {
-    const msg =
-      'Fleet Compliance Audit Report (PDF) generated!\n• Active Haulers: 64\n• Compliance: 99.1%\n• Digital calibration certificates bundled.';
-    if (Platform.OS === 'web') {
-      window.alert(msg);
-    } else {
-      Alert.alert('Audit Downloaded 📄', msg);
+  const handleRejectPreview = (name: string) => {
+    const msg = `Preview Rejection (${name})\n• Connect live Admin session to persist database rejection.`;
+    if (Platform.OS === 'web') window.alert(msg);
+    else Alert.alert('Rejection Preview', msg);
+  };
+
+  const totalFleetCount = isLiveMode
+    ? dashboardData?.systemVitality?.activeFleetTotal || fleetUsers.length
+    : 72;
+  const activeHaulerUsers = fleetUsers.filter((u) => u.status === 'ACTIVE');
+  const flaggedHaulerUsers = fleetUsers.filter((u) => u.status !== 'ACTIVE');
+  const activeFleetCount = isLiveMode
+    ? dashboardData?.metrics?.haulerCount ?? activeHaulerUsers.length
+    : 64;
+  const onDutyCount = isLiveMode
+    ? dashboardData?.metrics?.onDutyHaulers ?? activeHaulerUsers.length
+    : 48;
+  const complianceRate = isLiveMode
+    ? dashboardData?.systemVitality?.complianceRate ?? 99.1
+    : 99.1;
+  const pendingCountDisplay = isLiveMode ? pendingVerifications.length : 4;
+  const activeCountDisplay = isLiveMode ? activeHaulerUsers.length || activeFleetCount : 64;
+  const flaggedCountDisplay = isLiveMode ? flaggedHaulerUsers.length : 2;
+
+  const handleDownloadAudit = async () => {
+    const csvEscape = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const rows = [
+      'Section,ID,Name,Email/Org,Status,Created At',
+      ...pendingVerifications.map((v) =>
+        ['PENDING_QUEUE', v.id, v.user_name, v.organization_name || v.user_email, v.status, v.created_at]
+          .map(csvEscape)
+          .join(',')
+      ),
+      ...fleetUsers.map((u) =>
+        ['FLEET_HAULER', u.id, u.name, u.email, u.status, u.created_at].map(csvEscape).join(',')
+      ),
+    ];
+    if (rows.length === 1) {
+      rows.push(
+        '"PREVIEW","ECO-H01","Kamal Perera","hauler.kamal@econexus.com","ACTIVE","2026-12-01"',
+        '"PREVIEW","ECO-H02","Sunil Dharmasena","Tata Ace WP-CAD-4912","PENDING_VERIFICATION","2026-12-16"'
+      );
+    }
+    const csvContent = `EcoNexus Fleet Compliance Audit\nActive Fleet,${activeFleetCount}/${totalFleetCount},Compliance,${complianceRate}%\n${rows.join('\n')}`;
+
+    if (Platform.OS === 'web' && typeof document !== 'undefined') {
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `EcoNexus_Fleet_Compliance_${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      window.alert(
+        `Fleet Compliance Audit CSV downloaded!\n• Active Haulers: ${activeFleetCount}\n• Compliance: ${complianceRate}%`
+      );
+      return;
+    }
+
+    try {
+      await Share.share({ title: 'EcoNexus Fleet Compliance Audit', message: csvContent });
+    } catch {
+      Alert.alert('Audit Ready 📄', `Active Haulers: ${activeFleetCount} • Compliance: ${complianceRate}%`);
     }
   };
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={styles.content}
+      showsVerticalScrollIndicator={false}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#059669']} />}
+    >
       {/* ── Top Bar ─────────────────────────────────────────── */}
       <View style={styles.header}>
         <View style={{ flex: 1 }}>
@@ -55,8 +179,12 @@ export default function CollectorManagementScreen() {
           <Text style={styles.headerTitle}>Collector & Hauler Fleet</Text>
         </View>
         <View style={styles.adminBadge}>
-          <Ionicons name="shield-checkmark" size={13} color="#059669" />
-          <Text style={styles.adminBadgeText}>ADMIN PORTAL</Text>
+          {loading ? (
+            <ActivityIndicator size="small" color="#059669" />
+          ) : (
+            <Ionicons name="shield-checkmark" size={13} color="#059669" />
+          )}
+          <Text style={styles.adminBadgeText}>{isLiveMode ? 'LIVE ADMIN' : 'PREVIEW PORTAL'}</Text>
         </View>
       </View>
 
@@ -65,10 +193,10 @@ export default function CollectorManagementScreen() {
         <View style={styles.metricCol}>
           <Text style={styles.metricLabel}>ACTIVE FLEET</Text>
           <View style={styles.metricValRow}>
-            <Text style={styles.metricMainNumber}>64</Text>
-            <Text style={styles.metricTotalNumber}>/ 72 Total</Text>
+            <Text style={styles.metricMainNumber}>{activeFleetCount}</Text>
+            <Text style={styles.metricTotalNumber}>/ {totalFleetCount} Total</Text>
           </View>
-          <Text style={styles.metricSub}>48 On Duty Now</Text>
+          <Text style={styles.metricSub}>{onDutyCount} On Duty Now</Text>
         </View>
 
         <View style={styles.metricDivider} />
@@ -76,7 +204,7 @@ export default function CollectorManagementScreen() {
         <View style={styles.metricCol}>
           <Text style={styles.metricLabel}>COMPLIANCE RATE</Text>
           <View style={styles.metricValRow}>
-            <Text style={[styles.metricMainNumber, { color: '#059669' }]}>99.1%</Text>
+            <Text style={[styles.metricMainNumber, { color: '#059669' }]}>{complianceRate}%</Text>
           </View>
           <View style={styles.trendRow}>
             <Ionicons name="trending-up" size={12} color="#059669" />
@@ -92,7 +220,7 @@ export default function CollectorManagementScreen() {
           onPress={() => setActiveFilter('PENDING')}
         >
           <Text style={[styles.filterChipText, activeFilter === 'PENDING' && styles.filterChipTextActive]}>
-            Pending Approval (4)
+            Pending Approval ({pendingCountDisplay})
           </Text>
         </TouchableOpacity>
 
@@ -101,7 +229,7 @@ export default function CollectorManagementScreen() {
           onPress={() => setActiveFilter('ACTIVE')}
         >
           <Text style={[styles.filterChipText, activeFilter === 'ACTIVE' && styles.filterChipTextActive]}>
-            Active Haulers (64)
+            Active Haulers ({activeCountDisplay})
           </Text>
         </TouchableOpacity>
 
@@ -110,254 +238,384 @@ export default function CollectorManagementScreen() {
           onPress={() => setActiveFilter('FLAGGED')}
         >
           <Text style={[styles.filterChipText, activeFilter === 'FLAGGED' && styles.filterChipTextActive]}>
-            Flagged (2)
+            Flagged ({flaggedCountDisplay})
           </Text>
         </TouchableOpacity>
       </View>
 
       {/* ── Urgent Approval Queue ─────────────────────────────── */}
-      <View style={styles.sectionHeaderRow}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          <Text style={styles.sectionTitle}>Urgent Approval Queue</Text>
-          <View style={styles.urgentDot} />
-        </View>
-        <TouchableOpacity onPress={() => Alert.alert('Queue', 'Opening full application pipeline...')}>
-          <Text style={styles.reviewAllText}>Review All</Text>
-        </TouchableOpacity>
-      </View>
-
-      {/* Application 1: Sunil Dharmasena */}
-      <View style={styles.applicationCard}>
-        <View style={styles.appTopRow}>
-          <View style={styles.appAvatarCircle}>
-            <Text style={{ fontSize: 20 }}>👨‍✈️</Text>
-          </View>
-          <View style={{ flex: 1 }}>
+      {activeFilter === 'PENDING' && (
+        <>
+          <View style={styles.sectionHeaderRow}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <Text style={styles.applicantName}>Sunil Dharmasena</Text>
-              <View style={styles.urgentBadge}>
-                <Text style={styles.urgentBadgeText}>Urgent</Text>
+              <Text style={styles.sectionTitle}>Urgent Approval Queue</Text>
+              <View style={styles.urgentDot} />
+            </View>
+            <TouchableOpacity onPress={onRefresh}>
+              <Text style={styles.reviewAllText}>Refresh Queue</Text>
+            </TouchableOpacity>
+          </View>
+
+          {isLiveMode && pendingVerifications.length > 0 ? (
+            pendingVerifications.map((item) => {
+              const busy = processingId === item.id;
+              return (
+                <View key={item.id} style={styles.applicationCard}>
+                  <View style={styles.appTopRow}>
+                    <View style={styles.appAvatarCircle}>
+                      <Text style={{ fontSize: 20 }}>👨‍✈️</Text>
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                        <Text style={styles.applicantName}>{item.user_name}</Text>
+                        <View style={styles.urgentBadge}>
+                          <Text style={styles.urgentBadgeText}>Pending</Text>
+                        </View>
+                      </View>
+                      <Text style={styles.applicantMeta}>
+                        {item.user_email} • Applied {new Date(item.created_at).toLocaleDateString()}
+                      </Text>
+                    </View>
+                  </View>
+
+                  <View style={styles.vehicleInfoBox}>
+                    <Ionicons name="car" size={16} color="#059669" />
+                    <Text style={styles.vehicleInfoText}>
+                      {item.organization_name || 'Independent Hauler'}
+                      {item.registration_no ? ` • Reg #${item.registration_no}` : ''}
+                    </Text>
+                  </View>
+
+                  <TouchableOpacity
+                    style={[styles.primaryApproveBtn, busy && { opacity: 0.6 }]}
+                    disabled={busy}
+                    onPress={() => void handleProcessVerification(item, 'APPROVED')}
+                  >
+                    {busy ? (
+                      <ActivityIndicator size="small" color="#FFFFFF" />
+                    ) : (
+                      <>
+                        <Ionicons name="checkmark-circle-outline" size={16} color="#FFFFFF" />
+                        <Text style={styles.primaryApproveBtnText}>Approve & Issue Hauler ID</Text>
+                      </>
+                    )}
+                  </TouchableOpacity>
+
+                  <View style={styles.subActionsRow}>
+                    <TouchableOpacity
+                      style={styles.inspectBtn}
+                      onPress={() => {
+                        const docMsg = item.document_url
+                          ? `Document Reference: ${item.document_url}`
+                          : 'No document attachment uploaded yet.';
+                        if (Platform.OS === 'web') window.alert(docMsg);
+                        else Alert.alert('Applicant Document', docMsg);
+                      }}
+                    >
+                      <Ionicons name="document-text-outline" size={14} color="#334155" />
+                      <Text style={styles.inspectBtnText}>Inspect Docs</Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                      style={styles.rejectBtn}
+                      disabled={busy}
+                      onPress={() => void handleProcessVerification(item, 'REJECTED')}
+                    >
+                      <Ionicons name="close-circle-outline" size={14} color="#EF4444" />
+                      <Text style={styles.rejectBtnText}>Reject</Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              );
+            })
+          ) : isLiveMode ? (
+            <View style={styles.applicationCard}>
+              <Text style={styles.applicantName}>No pending collector approvals</Text>
+              <Text style={styles.applicantMeta}>
+                All collector applications in the live verification queue have been processed.
+              </Text>
+            </View>
+          ) : (
+            <>
+              {/* Preview Application 1: Sunil Dharmasena */}
+              <View style={styles.applicationCard}>
+                <View style={styles.appTopRow}>
+                  <View style={styles.appAvatarCircle}>
+                    <Text style={{ fontSize: 20 }}>👨‍✈️</Text>
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                      <Text style={styles.applicantName}>Sunil Dharmasena</Text>
+                      <View style={styles.urgentBadge}>
+                        <Text style={styles.urgentBadgeText}>Urgent</Text>
+                      </View>
+                    </View>
+                    <Text style={styles.applicantMeta}>Applied 2h ago • Colombo South 6</Text>
+                  </View>
+                </View>
+
+                <View style={styles.vehicleInfoBox}>
+                  <Ionicons name="car" size={16} color="#059669" />
+                  <Text style={styles.vehicleInfoText}>Tata Ace Light Truck • WP-CAD-4912</Text>
+                  <Text style={styles.payloadTag}>850 kg Payload Capacity</Text>
+                </View>
+
+                <View style={styles.docsSection}>
+                  <Text style={styles.docsLabel}>VERIFIED DOCUMENTS (3/3)</Text>
+                  <View style={styles.docsPillsRow}>
+                    <View style={styles.docPill}>
+                      <Ionicons name="checkmark-circle" size={13} color="#059669" />
+                      <Text style={styles.docPillText}>Driver License</Text>
+                    </View>
+                    <View style={styles.docPill}>
+                      <Ionicons name="checkmark-circle" size={13} color="#059669" />
+                      <Text style={styles.docPillText}>Police Clearance</Text>
+                    </View>
+                    <View style={styles.docPill}>
+                      <Ionicons name="checkmark-circle" size={13} color="#059669" />
+                      <Text style={styles.docPillText}>Revenue & Emission</Text>
+                    </View>
+                  </View>
+                </View>
+
+                <TouchableOpacity
+                  style={styles.primaryApproveBtn}
+                  onPress={() => handleApprovePreview('Sunil Dharmasena', 'Tata Ace WP-CAD-4912')}
+                >
+                  <Ionicons name="checkmark-circle-outline" size={16} color="#FFFFFF" />
+                  <Text style={styles.primaryApproveBtnText}>Approve & Issue Hauler ID</Text>
+                </TouchableOpacity>
+
+                <View style={styles.subActionsRow}>
+                  <TouchableOpacity
+                    style={styles.inspectBtn}
+                    onPress={() => Alert.alert('Documents', 'Opening encrypted PDF document viewer...')}
+                  >
+                    <Ionicons name="document-text-outline" size={14} color="#334155" />
+                    <Text style={styles.inspectBtnText}>Inspect Docs</Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={styles.rejectBtn}
+                    onPress={() => handleRejectPreview('Sunil Dharmasena')}
+                  >
+                    <Ionicons name="close-circle-outline" size={14} color="#EF4444" />
+                    <Text style={styles.rejectBtnText}>Reject</Text>
+                  </TouchableOpacity>
+                </View>
               </View>
-            </View>
-            <Text style={styles.applicantMeta}>Applied 2h ago • Colombo South 6</Text>
-          </View>
-        </View>
 
-        {/* Vehicle Specs */}
-        <View style={styles.vehicleInfoBox}>
-          <Ionicons name="car" size={16} color="#059669" />
-          <Text style={styles.vehicleInfoText}>
-            Tata Ace Light Truck • WP-CAD-4912
-          </Text>
-          <Text style={styles.payloadTag}>850 kg Payload Capacity</Text>
-        </View>
+              {/* Preview Application 2: Kavindu Bandara */}
+              <View style={styles.applicationCard}>
+                <View style={styles.appTopRow}>
+                  <View style={styles.appAvatarCircle}>
+                    <Text style={{ fontSize: 20 }}>🛵</Text>
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                      <Text style={styles.applicantName}>Kavindu Bandara</Text>
+                      <View style={styles.newBadge}>
+                        <Text style={styles.newBadgeText}>New</Text>
+                      </View>
+                    </View>
+                    <Text style={styles.applicantMeta}>Applied 5h ago • Colombo North</Text>
+                  </View>
+                </View>
 
-        {/* Verified Documents */}
-        <View style={styles.docsSection}>
-          <Text style={styles.docsLabel}>VERIFIED DOCUMENTS (3/3)</Text>
-          <View style={styles.docsPillsRow}>
-            <View style={styles.docPill}>
-              <Ionicons name="checkmark-circle" size={13} color="#059669" />
-              <Text style={styles.docPillText}>Driver License</Text>
-            </View>
-            <View style={styles.docPill}>
-              <Ionicons name="checkmark-circle" size={13} color="#059669" />
-              <Text style={styles.docPillText}>Police Clearance</Text>
-            </View>
-            <View style={styles.docPill}>
-              <Ionicons name="checkmark-circle" size={13} color="#059669" />
-              <Text style={styles.docPillText}>Revenue & Emission</Text>
-            </View>
-          </View>
-        </View>
+                <View style={styles.vehicleInfoBox}>
+                  <Ionicons name="bicycle" size={16} color="#059669" />
+                  <Text style={styles.vehicleInfoText}>Electric EcoTrike • WP-TRI-1100</Text>
+                  <Text style={styles.payloadTag}>250 kg Payload Capacity (Zero-Emission)</Text>
+                </View>
 
-        {/* Action Buttons */}
-        <TouchableOpacity
-          style={styles.primaryApproveBtn}
-          onPress={() => handleApprove('Sunil Dharmasena', 'Tata Ace WP-CAD-4912')}
-        >
-          <Ionicons name="checkmark-circle-outline" size={16} color="#FFFFFF" />
-          <Text style={styles.primaryApproveBtnText}>Approve & Issue Hauler ID</Text>
-        </TouchableOpacity>
+                <View style={styles.docsSection}>
+                  <Text style={styles.docsLabel}>DOCUMENT STATUS (1 PENDING)</Text>
+                  <View style={styles.docsPillsRow}>
+                    <View style={styles.docPill}>
+                      <Ionicons name="checkmark-circle" size={13} color="#059669" />
+                      <Text style={styles.docPillText}>National ID Verified</Text>
+                    </View>
+                    <View style={[styles.docPill, styles.pendingDocPill]}>
+                      <Ionicons name="alert-circle" size={13} color="#F59E0B" />
+                      <Text style={[styles.docPillText, { color: '#B45309' }]}>Safety Course Certificate</Text>
+                    </View>
+                  </View>
+                  <Text style={styles.pendingDocNote}>
+                    ⚠️ Requires mandatory completion of the 15-minute Hazardous Waste Protocol Quiz prior to route activation.
+                  </Text>
+                </View>
 
-        <View style={styles.subActionsRow}>
-          <TouchableOpacity
-            style={styles.inspectBtn}
-            onPress={() => Alert.alert('Documents', 'Opening encrypted PDF document viewer...')}
-          >
-            <Ionicons name="document-text-outline" size={14} color="#334155" />
-            <Text style={styles.inspectBtnText}>Inspect Docs</Text>
-          </TouchableOpacity>
+                <View style={styles.subActionsRow}>
+                  <TouchableOpacity
+                    style={[styles.inspectBtn, { backgroundColor: '#F0FDF4', borderColor: '#BBF7D0' }]}
+                    onPress={() => handleApprovePreview('Kavindu Bandara (Cond.)', 'Electric EcoTrike')}
+                  >
+                    <Ionicons name="checkmark" size={14} color="#059669" />
+                    <Text style={[styles.inspectBtnText, { color: '#059669' }]}>Approve Cond.</Text>
+                  </TouchableOpacity>
 
-          <TouchableOpacity
-            style={styles.rejectBtn}
-            onPress={() => handleReject('Sunil Dharmasena')}
-          >
-            <Ionicons name="close-circle-outline" size={14} color="#EF4444" />
-            <Text style={styles.rejectBtnText}>Reject</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
-
-      {/* Application 2: Kavindu Bandara */}
-      <View style={styles.applicationCard}>
-        <View style={styles.appTopRow}>
-          <View style={styles.appAvatarCircle}>
-            <Text style={{ fontSize: 20 }}>🛵</Text>
-          </View>
-          <View style={{ flex: 1 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <Text style={styles.applicantName}>Kavindu Bandara</Text>
-              <View style={styles.newBadge}>
-                <Text style={styles.newBadgeText}>New</Text>
+                  <TouchableOpacity
+                    style={styles.inspectBtn}
+                    onPress={() => Alert.alert('Uploads', 'Reviewing pending hazardous certificate upload...')}
+                  >
+                    <Ionicons name="cloud-upload-outline" size={14} color="#334155" />
+                    <Text style={styles.inspectBtnText}>Review Uploads</Text>
+                  </TouchableOpacity>
+                </View>
               </View>
-            </View>
-            <Text style={styles.applicantMeta}>Applied 5h ago • Colombo North</Text>
-          </View>
-        </View>
-
-        <View style={styles.vehicleInfoBox}>
-          <Ionicons name="bicycle" size={16} color="#059669" />
-          <Text style={styles.vehicleInfoText}>Electric EcoTrike • WP-TRI-1100</Text>
-          <Text style={styles.payloadTag}>250 kg Payload Capacity (Zero-Emission)</Text>
-        </View>
-
-        <View style={styles.docsSection}>
-          <Text style={styles.docsLabel}>DOCUMENT STATUS (1 PENDING)</Text>
-          <View style={styles.docsPillsRow}>
-            <View style={styles.docPill}>
-              <Ionicons name="checkmark-circle" size={13} color="#059669" />
-              <Text style={styles.docPillText}>National ID Verified</Text>
-            </View>
-            <View style={[styles.docPill, styles.pendingDocPill]}>
-              <Ionicons name="alert-circle" size={13} color="#F59E0B" />
-              <Text style={[styles.docPillText, { color: '#B45309' }]}>Safety Course Certificate</Text>
-            </View>
-          </View>
-          <Text style={styles.pendingDocNote}>
-            ⚠️ Requires mandatory completion of the 15-minute Hazardous Waste Protocol Quiz prior to route activation.
-          </Text>
-        </View>
-
-        <View style={styles.subActionsRow}>
-          <TouchableOpacity
-            style={[styles.inspectBtn, { backgroundColor: '#F0FDF4', borderColor: '#BBF7D0' }]}
-            onPress={() => handleApprove('Kavindu Bandara (Cond.)', 'Electric EcoTrike')}
-          >
-            <Ionicons name="checkmark" size={14} color="#059669" />
-            <Text style={[styles.inspectBtnText, { color: '#059669' }]}>Approve Cond.</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.inspectBtn}
-            onPress={() => Alert.alert('Uploads', 'Reviewing pending hazardous certificate upload...')}
-          >
-            <Ionicons name="cloud-upload-outline" size={14} color="#334155" />
-            <Text style={styles.inspectBtnText}>Review Uploads</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
+            </>
+          )}
+        </>
+      )}
 
       {/* ── Fleet Health & Performance ───────────────────────── */}
-      <View style={styles.sectionHeaderRow}>
-        <Text style={styles.sectionTitle}>Fleet Health & Performance</Text>
-        <TouchableOpacity onPress={() => Alert.alert('Live Map', 'Switching to live PostGIS driver tracking map...')}>
-          <Text style={styles.reviewAllText}>Live Map</Text>
-        </TouchableOpacity>
-      </View>
+      {(activeFilter === 'ACTIVE' || activeFilter === 'FLAGGED') && (
+        <>
+          <View style={styles.sectionHeaderRow}>
+            <Text style={styles.sectionTitle}>
+              {activeFilter === 'ACTIVE' ? 'Fleet Health & Performance' : 'Flagged & Probation Haulers'}
+            </Text>
+            <TouchableOpacity onPress={onRefresh}>
+              <Text style={styles.reviewAllText}>Sync Fleet</Text>
+            </TouchableOpacity>
+          </View>
 
-      {/* Hauler 1: Kamal Perera */}
-      <View style={styles.haulerCard}>
-        <View style={styles.haulerTopRow}>
-          <View style={styles.haulerAvatarCircle}>
-            <Text style={{ fontSize: 18 }}>👨‍✈️</Text>
-          </View>
-          <View style={{ flex: 1 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <Text style={styles.haulerName}>Kamal Perera</Text>
-              <Ionicons name="checkmark-circle" size={14} color="#059669" />
-            </View>
-            <Text style={styles.haulerSub}>Hauler AWP-9214 • Top Tier</Text>
-          </View>
-          <View style={styles.ratingPill}>
-            <Ionicons name="star" size={12} color="#F59E0B" />
-            <Text style={styles.ratingText}>4.9</Text>
-          </View>
-        </View>
-
-        <View style={styles.haulerMetricsRow}>
-          <View style={styles.haulerMetricItem}>
-            <Text style={styles.haulerMetricLabel}>Contamination</Text>
-            <Text style={styles.haulerMetricVal}>0.1% Pristine</Text>
-          </View>
-          <View style={styles.haulerMetricItem}>
-            <Text style={styles.haulerMetricLabel}>Scale Calib.</Text>
-            <Text style={styles.haulerMetricVal}>Valid July '26</Text>
-          </View>
-        </View>
-
-        <View style={styles.subActionsRow}>
-          <TouchableOpacity
-            style={styles.inspectBtn}
-            onPress={() => Alert.alert('Route', 'Live GPS route loaded for Kamal Perera.')}
-          >
-            <Ionicons name="navigate-outline" size={14} color="#059669" />
-            <Text style={[styles.inspectBtnText, { color: '#059669' }]}>View Live Route</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[styles.inspectBtn, { backgroundColor: '#FEF3C7', borderColor: '#FDE68A' }]}
-            onPress={() => Alert.alert('Bonus', 'Tier 2 bonus awarded to Kamal Perera.')}
-          >
-            <Ionicons name="trophy-outline" size={14} color="#B45309" />
-            <Text style={[styles.inspectBtnText, { color: '#B45309' }]}>Tier Bonus</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
-
-      {/* Hauler 2: Marcus K. */}
-      <View style={styles.haulerCard}>
-        <View style={styles.haulerTopRow}>
-          <View style={styles.haulerAvatarCircle}>
-            <Text style={{ fontSize: 18 }}>🚛</Text>
-          </View>
-          <View style={{ flex: 1 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <Text style={styles.haulerName}>Marcus K.</Text>
-              <View style={styles.probationBadge}>
-                <Text style={styles.probationText}>PROBATION</Text>
+          {isLiveMode && (activeFilter === 'ACTIVE' ? activeHaulerUsers : flaggedHaulerUsers).length > 0 ? (
+            (activeFilter === 'ACTIVE' ? activeHaulerUsers : flaggedHaulerUsers).map((hauler) => (
+              <View key={hauler.id} style={styles.haulerCard}>
+                <View style={styles.haulerTopRow}>
+                  <View style={styles.haulerAvatarCircle}>
+                    <Text style={{ fontSize: 18 }}>{hauler.status === 'ACTIVE' ? '🚛' : '⚠️'}</Text>
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                      <Text style={styles.haulerName}>{hauler.name}</Text>
+                      {hauler.status === 'ACTIVE' ? (
+                        <Ionicons name="checkmark-circle" size={14} color="#059669" />
+                      ) : (
+                        <View style={styles.probationBadge}>
+                          <Text style={styles.probationText}>{hauler.status}</Text>
+                        </View>
+                      )}
+                    </View>
+                    <Text style={styles.haulerSub}>
+                      {hauler.organization_name || hauler.email}
+                    </Text>
+                  </View>
+                  <View style={styles.ratingPill}>
+                    <Ionicons name="star" size={12} color="#F59E0B" />
+                    <Text style={styles.ratingText}>{hauler.status === 'ACTIVE' ? '4.9' : 'Review'}</Text>
+                  </View>
+                </View>
               </View>
+            ))
+          ) : isLiveMode ? (
+            <View style={styles.haulerCard}>
+              <Text style={styles.haulerName}>
+                {activeFilter === 'ACTIVE' ? 'No active haulers found' : 'No flagged haulers right now'}
+              </Text>
+              <Text style={styles.haulerSub}>Fleet compliance status is up to date.</Text>
             </View>
-            <Text style={styles.haulerSub}>Hauler BWP-8804 • 3 Sensors</Text>
-          </View>
-          <View style={styles.ratingPill}>
-            <Ionicons name="star" size={12} color="#F59E0B" />
-            <Text style={styles.ratingText}>4.1</Text>
-          </View>
-        </View>
+          ) : (
+            <>
+              {activeFilter === 'ACTIVE' && (
+                <View style={styles.haulerCard}>
+                  <View style={styles.haulerTopRow}>
+                    <View style={styles.haulerAvatarCircle}>
+                      <Text style={{ fontSize: 18 }}>👨‍✈️</Text>
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                        <Text style={styles.haulerName}>Kamal Perera</Text>
+                        <Ionicons name="checkmark-circle" size={14} color="#059669" />
+                      </View>
+                      <Text style={styles.haulerSub}>Hauler AWP-9214 • Top Tier</Text>
+                    </View>
+                    <View style={styles.ratingPill}>
+                      <Ionicons name="star" size={12} color="#F59E0B" />
+                      <Text style={styles.ratingText}>4.9</Text>
+                    </View>
+                  </View>
 
-        <Text style={styles.probationNote}>
-          ⚠️ 1 weight discrepancy resolved yesterday
-        </Text>
+                  <View style={styles.haulerMetricsRow}>
+                    <View style={styles.haulerMetricItem}>
+                      <Text style={styles.haulerMetricLabel}>Contamination</Text>
+                      <Text style={styles.haulerMetricVal}>0.1% Pristine</Text>
+                    </View>
+                    <View style={styles.haulerMetricItem}>
+                      <Text style={styles.haulerMetricLabel}>Scale Calib.</Text>
+                      <Text style={styles.haulerMetricVal}>Valid July '26</Text>
+                    </View>
+                  </View>
 
-        <View style={styles.subActionsRow}>
-          <TouchableOpacity
-            style={styles.inspectBtn}
-            onPress={() => Alert.alert('Audit', 'Opening load discrepancy history for Marcus K.')}
-          >
-            <Ionicons name="clipboard-outline" size={14} color="#334155" />
-            <Text style={styles.inspectBtnText}>Audit Trips</Text>
-          </TouchableOpacity>
+                  <View style={styles.subActionsRow}>
+                    <TouchableOpacity
+                      style={styles.inspectBtn}
+                      onPress={() => Alert.alert('Route', 'Live GPS route loaded for Kamal Perera.')}
+                    >
+                      <Ionicons name="navigate-outline" size={14} color="#059669" />
+                      <Text style={[styles.inspectBtnText, { color: '#059669' }]}>View Live Route</Text>
+                    </TouchableOpacity>
 
-          <TouchableOpacity
-            style={styles.inspectBtn}
-            onPress={() => Alert.alert('Probation', 'Probation window extended by 14 days.')}
-          >
-            <Ionicons name="calendar-outline" size={14} color="#334155" />
-            <Text style={styles.inspectBtnText}>Extend Period</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
+                    <TouchableOpacity
+                      style={[styles.inspectBtn, { backgroundColor: '#FEF3C7', borderColor: '#FDE68A' }]}
+                      onPress={() => Alert.alert('Bonus', 'Tier 2 bonus awarded to Kamal Perera.')}
+                    >
+                      <Ionicons name="trophy-outline" size={14} color="#B45309" />
+                      <Text style={[styles.inspectBtnText, { color: '#B45309' }]}>Tier Bonus</Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              )}
+
+              {activeFilter === 'FLAGGED' && (
+                <View style={styles.haulerCard}>
+                  <View style={styles.haulerTopRow}>
+                    <View style={styles.haulerAvatarCircle}>
+                      <Text style={{ fontSize: 18 }}>🚛</Text>
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                        <Text style={styles.haulerName}>Marcus K.</Text>
+                        <View style={styles.probationBadge}>
+                          <Text style={styles.probationText}>PROBATION</Text>
+                        </View>
+                      </View>
+                      <Text style={styles.haulerSub}>Hauler BWP-8804 • 3 Sensors</Text>
+                    </View>
+                    <View style={styles.ratingPill}>
+                      <Ionicons name="star" size={12} color="#F59E0B" />
+                      <Text style={styles.ratingText}>4.1</Text>
+                    </View>
+                  </View>
+
+                  <Text style={styles.probationNote}>
+                    ⚠️ 1 weight discrepancy resolved yesterday
+                  </Text>
+
+                  <View style={styles.subActionsRow}>
+                    <TouchableOpacity
+                      style={styles.inspectBtn}
+                      onPress={() => Alert.alert('Audit', 'Opening load discrepancy history for Marcus K.')}
+                    >
+                      <Ionicons name="clipboard-outline" size={14} color="#334155" />
+                      <Text style={styles.inspectBtnText}>Audit Trips</Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                      style={styles.inspectBtn}
+                      onPress={() => Alert.alert('Probation', 'Probation window extended by 14 days.')}
+                    >
+                      <Ionicons name="calendar-outline" size={14} color="#334155" />
+                      <Text style={styles.inspectBtnText}>Extend Period</Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              )}
+            </>
+          )}
+        </>
+      )}
 
       {/* ── Bottom Action Buttons ─────────────────────────────── */}
       <View style={styles.bottomButtonsSection}>

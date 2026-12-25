@@ -1,3 +1,4 @@
+import { EcoNexusMark } from '../../components/common/EcoNexusLogo';
 import React, { useState } from 'react';
 import {
   View,
@@ -58,7 +59,7 @@ export default function CollectorLoginScreen({ navigation }: any) {
       >
         {/* Top Logo Emblem */}
         <View style={styles.logoEmblem}>
-          <Text style={styles.logoIcon}>🌿</Text>
+          <EcoNexusMark size={48} />
         </View>
 
         {/* Collector Role Badge */}

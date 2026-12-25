@@ -9,6 +9,7 @@ type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
 interface ButtonProps extends TouchableOpacityProps {
   title: string;
   variant?: ButtonVariant;
+  foregroundColor?: string;
   loading?: boolean;
   fullWidth?: boolean;
 }
@@ -16,6 +17,7 @@ interface ButtonProps extends TouchableOpacityProps {
 export function Button({
   title,
   variant = 'primary',
+  foregroundColor,
   loading = false,
   fullWidth = true,
   disabled,
@@ -23,6 +25,7 @@ export function Button({
   ...rest
 }: ButtonProps) {
   const isDisabled = disabled || loading;
+  const color = foregroundColor ?? variantTextStyles[variant].color;
 
   return (
     <TouchableOpacity
@@ -41,9 +44,9 @@ export function Button({
       activeOpacity={0.8}
     >
       {loading ? (
-        <ActivityIndicator color={variantTextStyles[variant].color} size="small" />
+        <ActivityIndicator color={color} size="small" />
       ) : (
-        <Text style={[styles.text, variantTextStyles[variant]]}>{title}</Text>
+        <Text style={[styles.text, { color }]}>{title}</Text>
       )}
     </TouchableOpacity>
   );

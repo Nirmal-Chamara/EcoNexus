@@ -15,8 +15,28 @@ test('offline banner appears when the API reports a network failure and clears o
 
   act(() => setNetworkOffline(true));
   expect(screen.getByRole('alert')).toBeTruthy();
-  expect(screen.getByText('You’re offline')).toBeTruthy();
+  expect(screen.getByText('Unable to reach EcoNexus')).toBeTruthy();
 
   act(() => setNetworkOffline(false));
   expect(screen.queryByRole('alert')).toBeNull();
+});
+
+test('checks the backend automatically after a network failure', async () => {
+  jest.useFakeTimers();
+  const fetchMock = jest.spyOn(globalThis, 'fetch').mockResolvedValue({
+    ok: true,
+    json: async () => ({ status: 'ok' }),
+  } as Response);
+  try {
+    const screen = render(React.createElement(NetworkStatusBanner));
+    act(() => setNetworkOffline(true));
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(5000);
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('alert')).toBeNull();
+  } finally {
+    fetchMock.mockRestore();
+    jest.useRealTimers();
+  }
 });

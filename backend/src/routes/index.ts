@@ -1,3 +1,4 @@
+import communityRoutes from './community.routes';
 import { Router } from 'express';
 import { pool } from '../config/database';
 import authRoutes from './auth.routes';
@@ -29,6 +30,7 @@ router.get('/health', async (_req, res) => {
   }
 });
 
+router.use('/community', communityRoutes);
 router.use('/auth', authRoutes);
 router.use('/waste', wasteRoutes);
 router.use('/users', userRoutes);

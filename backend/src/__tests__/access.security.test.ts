@@ -27,11 +27,13 @@ jest.mock('../services/pickup.service', () => ({
 jest.mock('../controllers/collector.controller', () => ({
   CollectorController: Object.fromEntries(
     [
+      'nearby',
       'updateLocation',
       'getProfile',
       'updateProfile',
       'getAssignedPickups',
       'getStats',
+      'getOptimizedRoute',
     ].map((name) => [
       name,
       (_req: express.Request, res: express.Response) => res.json({ ok: true }),
@@ -81,6 +83,8 @@ const operationalRoutes = [
   ['put', '/collector/location'],
   ['get', '/collector/pickups'],
   ['get', '/collector/stats'],
+  ['get', '/collector/route'],
+  ['post', '/collector/nearby'],
   ['post', '/pickup/request'],
   ['get', '/pickup/nearby'],
   ['get', '/pickup/my'],

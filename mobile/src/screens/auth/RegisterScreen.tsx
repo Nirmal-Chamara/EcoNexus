@@ -1,3 +1,4 @@
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
@@ -24,10 +25,10 @@ import type { UserRole } from '../../types/user';
 import type { AuthStackParamList } from '../../navigation/AuthNavigator';
 import { Button } from '../../components/common/Button';
 import GoogleSignInButton from '../../components/common/GoogleSignInButton';
-import EcoNexusLogo from '../../components/common/EcoNexusLogo';
-import { onboardingTheme } from '../../theme/onboardingTheme';
-import { radii, spacing, typography } from '../../theme';
 import PartnerField, { partnerFields, partnerFieldLabels } from './PartnerField';
+import { MintBackground, MintBrand } from '../../components/common/MintArtwork';
+import { onboardingTheme } from '../../theme/onboardingTheme';
+import { radii, spacing } from '../../theme';
 import { registerFormSchema } from '../../schemas/auth.schema';
 import { mapApiError } from '../../utils/errorMapper';
 import axios from 'axios';
@@ -121,6 +122,7 @@ export default function RegisterScreen(props: Props) {
 }
 
 function RegistrationForm({ navigation, route }: Props) {
+  const insets = React.useContext(SafeAreaInsetsContext);
   const { signUp } = useAuth();
   const google = useGoogleAuth();
   const partnerMode = route.params?.partner === true;
@@ -220,14 +222,21 @@ function RegistrationForm({ navigation, route }: Props) {
       style={styles.flex}
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
+      <MintBackground />
       <ScrollView
-        contentContainerStyle={styles.container}
+        contentContainerStyle={[
+          styles.container,
+          {
+            paddingTop: (insets?.top ?? 0) + spacing.lg,
+            paddingBottom: (insets?.bottom ?? 0) + spacing.xl,
+          },
+        ]}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
         {/* ── Header Branding & Title ───────────────────────────────── */}
         <View style={styles.header}>
-          <EcoNexusLogo size="sm" containerStyle={styles.logoBadge} />
+          <MintBrand compact />
           <Text style={styles.title}>
             {partnerMode ? 'Partner registration' : 'Create account'}
           </Text>
@@ -677,6 +686,7 @@ function RegistrationForm({ navigation, route }: Props) {
             loading={isSubmitting}
             disabled={google.isLoading}
             accessibilityLabel={step === STEPS.length - 1 ? 'Create Account' : 'Continue'}
+            foregroundColor="#FFFFFF"
             style={styles.primaryButton}
           />
           {step === 0 && (
@@ -722,8 +732,6 @@ const styles = StyleSheet.create({
   container: {
     flexGrow: 1,
     paddingHorizontal: spacing.lg,
-    paddingTop: spacing.lg,
-    paddingBottom: spacing.xl,
     gap: spacing.md,
   },
 
@@ -732,12 +740,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: spacing.xs,
   },
-  logoBadge: {
-    marginBottom: 4,
-  },
+
   title: {
+    marginTop: 10,
     fontSize: 24,
-    fontWeight: '800',
+    fontFamily: 'Poppins_600SemiBold',
     color: '#0F172A',
     letterSpacing: -0.4,
     marginBottom: 4,
@@ -840,6 +847,8 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     backgroundColor: '#FFFFFF',
     ...onboardingTheme.cardShadow,
+    shadowColor: '#064E3B',
+    elevation: 1,
   },
   roleCardActive: {
     borderColor: '#059669',
@@ -1150,8 +1159,8 @@ const styles = StyleSheet.create({
     marginTop: spacing.sm,
   },
   primaryButton: {
-    backgroundColor: '#059669',
-    borderRadius: 25,
+    backgroundColor: '#006C49',
+    borderRadius: 16,
     minHeight: 52,
     ...onboardingTheme.glowShadow,
   },
