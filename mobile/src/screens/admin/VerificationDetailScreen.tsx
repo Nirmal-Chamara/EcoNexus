@@ -36,6 +36,8 @@ import type { AdminVerificationsStackParamList } from '../../navigation/AdminSta
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import type { UserRole } from '../../types/user';
+import { approvalBlocker } from '../../utils/verification';
+import { partnerDetails } from '../../schemas/auth.schema';
 import { mapApiError } from '../../utils/errorMapper';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -145,10 +147,14 @@ function InfoRow({
 // ─── VerificationDetailScreen ─────────────────────────────────────────────────
 
 export default function VerificationDetailScreen() {
-  const navigation = useNavigation<NavProp>();
-  const route = useRoute<RoutePropType>();
+  const { verification } = useRoute<RoutePropType>().params;
+  return <VerificationReview key={verification.id} verification={verification} />;
+}
 
-  const [item, setItem] = useState<VerificationRequest>(route.params.verification);
+function VerificationReview({ verification }: { verification: VerificationRequest }) {
+  const navigation = useNavigation<NavProp>();
+  const [decision, setDecision] = useState<VerificationStatus | null>(null);
+  const item = decision ? { ...verification, status: decision } : verification;
   const [reviewNote, setReviewNote] = useState('');
   const [submitting, setSubmitting] = useState<'APPROVED' | 'REJECTED' | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -161,11 +167,14 @@ export default function VerificationDetailScreen() {
     };
   }, []);
 
+  const documentUrl = partnerDetails.shape.documentUrl.safeParse(item.document_url).data;
+  const blocker = approvalBlocker(item);
   const isProcessed = item.status !== 'PENDING';
 
   // ── Process ────────────────────────────────────────────────────────────────
   const handleProcess = useCallback(
     (decision: 'APPROVED' | 'REJECTED') => {
+      if (isProcessed || submitting || (decision === 'APPROVED' && blocker)) return;
       if (decision === 'REJECTED' && !reviewNote.trim()) {
         setError('Enter a reason before rejecting this verification.');
         return;
@@ -187,7 +196,7 @@ export default function VerificationDetailScreen() {
             review_note: reviewNote.trim() || undefined,
           });
           // Update local state
-          setItem((prev) => ({ ...prev, status: decision }));
+          setDecision(decision);
           setSuccessMessage(
             decision === 'APPROVED'
               ? 'Verification approved successfully.'
@@ -228,16 +237,16 @@ export default function VerificationDetailScreen() {
         ]
       );
     },
-    [item.id, item.user_name, item.requested_role, reviewNote, navigation]
+    [item.id, item.user_name, item.requested_role, reviewNote, navigation, isProcessed, submitting, blocker]
   );
 
   const openDocument = useCallback(() => {
-    if (item.document_url) {
-      Linking.openURL(item.document_url).catch(() =>
+    if (documentUrl) {
+      Linking.openURL(documentUrl).catch(() =>
         Alert.alert('Error', 'Could not open the document link.')
       );
     }
-  }, [item.document_url]);
+  }, [documentUrl]);
 
   // ─────────────────────────────────────────────────────────────────────────
   const statusColor = getStatusColor(item.status);
@@ -329,7 +338,7 @@ export default function VerificationDetailScreen() {
         {/* ── Document ─────────────────────────────────────────────────── */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Supporting Document</Text>
-          {item.document_url ? (
+          {documentUrl ? (
             <TouchableOpacity
               style={styles.docBtn}
               onPress={openDocument}
@@ -347,7 +356,7 @@ export default function VerificationDetailScreen() {
             </TouchableOpacity>
           ) : (
             <View style={styles.noDocBanner}>
-              <Text style={styles.noDocText}>⚠️ No document was submitted with this request.</Text>
+              <Text style={styles.noDocText}>No valid HTTPS document link was submitted.</Text>
             </View>
           )}
         </View>
@@ -384,11 +393,11 @@ export default function VerificationDetailScreen() {
         {/* ── Actions ──────────────────────────────────────────────────── */}
         {!isProcessed ? (
           <View style={styles.actionsSection}>
-            {/* Approve */}
+            {blocker && <Text style={styles.noDocText}>{blocker}</Text>}
             <TouchableOpacity
-              style={[styles.approveBtn, submitting ? styles.btnDisabled : undefined]}
+              style={[styles.approveBtn, submitting || !!blocker ? styles.btnDisabled : undefined]}
               onPress={() => handleProcess('APPROVED')}
-              disabled={!!submitting}
+              disabled={!!submitting || !!blocker}
               activeOpacity={0.8}
               testID="approve-btn"
             >

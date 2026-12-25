@@ -1,4 +1,6 @@
 import React from 'react';
+import type { NavigatorScreenParams } from '@react-navigation/native';
+import type { AdminVerificationsStackParamList } from './AdminStackNavigator';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import ReportsScreen from '../screens/admin/ReportsScreen';
 import {
@@ -13,7 +15,7 @@ import { roleTabScreenOptions, TabIcon } from './tabBar';
 export type AdminTabParamList = {
   Dashboard: undefined;
   Users: undefined;
-  Verifications: undefined;
+  Verifications: NavigatorScreenParams<AdminVerificationsStackParamList> | undefined;
   Reports: undefined;
   ProfileTab: undefined;
 };

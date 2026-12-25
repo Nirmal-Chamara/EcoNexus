@@ -24,6 +24,7 @@ import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 import EcoNexusLogo from '../../components/common/EcoNexusLogo';
+import { approvalBlocker } from '../../utils/verification';
 import { adminService } from '../../services/admin.service';
 import type { VerificationRequest, VerificationStatus } from '../../services/admin.service';
 import type { AdminVerificationsStackParamList } from '../../navigation/AdminStackNavigator';
@@ -93,6 +94,7 @@ interface VerificationCardProps {
 function VerificationCard({ item, onPress }: VerificationCardProps) {
   const statusStyle = getStatusStyle(item.status);
   const roleStyle = getRolePill(item.requested_role);
+  const blocker = item.status === 'PENDING' ? approvalBlocker(item) : null;
 
   const initials = (item.user_name || 'Applicant')
     .split(' ')
@@ -152,10 +154,12 @@ function VerificationCard({ item, onPress }: VerificationCardProps) {
             <Text style={styles.timeText}>{timeAgo(item.created_at)}</Text>
           </View>
 
-          {item.document_url ? (
+          {blocker ? (
+            <Text style={styles.noDocTag}>{blocker}</Text>
+          ) : item.document_url ? (
             <View style={styles.docTagWrapper}>
               <Ionicons name="document-attach-outline" size={13} color="#059669" style={{ marginRight: 3 }} />
-              <Text style={styles.docTag}>Document Attached</Text>
+              <Text style={styles.docTag}>Document link</Text>
             </View>
           ) : (
             <Text style={styles.noDocTag}>No document</Text>

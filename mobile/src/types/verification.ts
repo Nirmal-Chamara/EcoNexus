@@ -12,4 +12,5 @@ export interface VerificationRequest {
   user_id: string;
   user_name: string;
   user_email: string;
+  emailVerified: boolean;
 }
