@@ -307,3 +307,24 @@ it('rolls back state changes and session revocation if audit insertion fails', a
   expect(query).toHaveBeenLastCalledWith('ROLLBACK');
   expect(release).toHaveBeenCalledTimes(1);
 });
+
+describe('partner verification completion', () => {
+  const details = { organizationName: 'Green', registrationNo: '123', documentUrl: 'https://example.org/doc' };
+
+  it('fills the existing request without changing its status', async () => {
+    application.document_url = undefined;
+    await AccountPolicyService.completeVerification(targetId, details);
+    expect(query).toHaveBeenCalledWith(expect.stringContaining('UPDATE verification_requests SET organization_name'),
+      ['Green', '123', details.documentUrl, application.id]);
+    expect(query).not.toHaveBeenCalledWith(expect.stringContaining('UPDATE users'), expect.anything());
+  });
+
+  it.each(['complete', 'reviewed', 'wrong role'])('blocks edits to a %s application', async scenario => {
+    if (scenario !== 'complete') application.document_url = undefined;
+    if (scenario === 'reviewed') application.status = 'REJECTED';
+    if (scenario === 'wrong role') application.requested_role = 'RECYCLING_CENTER';
+    await expect(AccountPolicyService.completeVerification(targetId, details))
+      .rejects.toMatchObject({ code: 'APPLICATION_NOT_EDITABLE' });
+    noWrites();
+  });
+});

@@ -24,6 +24,27 @@ describe('verification account state flow', () => {
     jest.clearAllMocks();
   });
 
+  it.each([
+    [null, { organizationName: 'Green', registrationNo: 'REG-1' }],
+    ['https://example.org/doc', null],
+  ] as const)('reports missing credentials for document %s without returning the link', async (document, expected) => {
+    mockedPool.query.mockResolvedValueOnce({
+      rows: [{
+        id: 'user-id',
+        status: 'PENDING_VERIFICATION',
+        application: { organization_name: 'Green', registration_no: 'REG-1', document_url: document },
+      }],
+    } as never);
+    const res = response();
+    await UserController.getMe({ user: { id: 'user-id' } } as Request, res, jest.fn());
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ incompleteVerification: expected }),
+    }));
+    expect(res.json).not.toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ application: expect.anything() }),
+    }));
+  });
+
   it('returns the latest rejected review note from /users/me', async () => {
     mockedPool.query.mockResolvedValueOnce({
       rows: [

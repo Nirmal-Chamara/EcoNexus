@@ -1,5 +1,6 @@
 import type { PoolClient } from 'pg';
 import { pool } from '../config/database';
+import { partnerDetails } from '../validators/auth.validator';
 import { env } from '../config/env';
 import { AppError } from '../utils/AppError';
 import type { AccountStatus, UserRole } from '../types/express';
@@ -86,23 +87,22 @@ async function latestApplication(client: PoolClient, userId: string) {
   return result.rows[0];
 }
 
-function requireCompleteApplication(application: {
+interface ApplicationDetails {
   organization_name?: string;
   registration_no?: string;
   document_url?: string;
-}) {
-  let documentIsHttps = false;
-  try {
-    documentIsHttps =
-      new URL(application.document_url || '').protocol === 'https:';
-  } catch {
-    /* Missing/malformed document. */
-  }
-  if (
-    !application.organization_name?.trim() ||
-    !application.registration_no?.trim() ||
-    !documentIsHttps
-  ) {
+}
+
+export function isCompleteApplication(application: ApplicationDetails) {
+  return partnerDetails.safeParse({
+    organizationName: application.organization_name,
+    registrationNo: application.registration_no,
+    documentUrl: application.document_url,
+  }).success;
+}
+
+function requireCompleteApplication(application: ApplicationDetails) {
+  if (!isCompleteApplication(application)) {
     throw new AppError(
       409,
       'Complete organization details, registration number and supporting document are required before approval',
@@ -119,6 +119,29 @@ async function revokeRefresh(client: PoolClient, id: string) {
 }
 
 export class AccountPolicyService {
+  static async completeVerification(
+    userId: string,
+    details: { organizationName: string; registrationNo: string; documentUrl: string }
+  ) {
+    return accountTransaction(async (client) => {
+      const account = await lockAccount(client, userId);
+      const application = await latestApplication(client, userId);
+      if (
+        account.status !== 'PENDING_VERIFICATION' ||
+        !['COLLECTOR', 'RECYCLING_CENTER'].includes(account.role) ||
+        application?.status !== 'PENDING' ||
+        application.requested_role !== account.role ||
+        isCompleteApplication(application)
+      ) {
+        throw new AppError(409, 'No incomplete pending application', 'APPLICATION_NOT_EDITABLE');
+      }
+      await client.query(
+        'UPDATE verification_requests SET organization_name = $1, registration_no = $2, document_url = $3 WHERE id = $4',
+        [details.organizationName, details.registrationNo, details.documentUrl, application.id]
+      );
+    });
+  }
+
   static async updateStatus(
     actorId: string,
     id: string,
