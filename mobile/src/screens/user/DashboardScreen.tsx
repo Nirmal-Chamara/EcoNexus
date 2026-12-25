@@ -24,6 +24,8 @@ import {
 } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useAuth } from '../../hooks/useAuth';
+import { NotificationsButton } from '../shared/NotificationsScreen';
+import { householdUpdates } from '../../services/notification.service';
 
 interface Props {
   navigation?: {
@@ -193,19 +195,12 @@ export default function DashboardScreen({ navigation }: Props) {
                 Hello, {displayName}
               </Text>
             </View>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Notifications"
-              style={styles.round}
-              onPress={() => setPanel('Notifications')}
-            >
-              <Ionicons name="notifications-outline" size={19} color="#064E3B" />
-            </Pressable>
+            <NotificationsButton load={householdUpdates} onSelect={(item) => track(item.id)} />
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Profile"
               style={[styles.round, styles.avatar]}
-              onPress={() => navigation?.navigate('ProfileTab')}
+              onPress={() => navigation?.navigate('ProfileTab', { screen: 'Profile' })}
             >
               <Text style={styles.link}>{displayName.slice(0, 1).toUpperCase()}</Text>
             </Pressable>

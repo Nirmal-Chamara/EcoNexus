@@ -14,6 +14,8 @@ import {
 import { useNavigation, type NavigationProp } from '@react-navigation/native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useAuth } from '../../hooks/useAuth';
+import { NotificationsButton } from '../shared/NotificationsScreen';
+import { facilityUpdates } from '../../services/notification.service';
 import { onboardingTheme } from '../../theme/onboardingTheme';
 import { recyclingService } from '../../services/recycling.service';
 import type { DashboardSummary } from '../../types/recyclingCenter';
@@ -168,7 +170,15 @@ export default function DashboardScreen() {
           <Text style={styles.shiftText}>Shift A (06:00 - 14:00) • Municipal Waste Network</Text>
         </View>
 
+        <NotificationsButton
+          load={facilityUpdates}
+          onSelect={(item) => goToScreen(
+            item.kind === 'verification' ? 'VerificationStatus' : 'IncomingMaterials'
+          )}
+        />
         <TouchableOpacity
+          accessibilityLabel="Weighbridge status"
+          accessibilityRole="button"
           style={styles.scaleStatusBtn}
           onPress={() =>
             handleActionNotice(
@@ -561,6 +571,7 @@ const styles = StyleSheet.create({
     borderRadius: 3.5,
   },
   facilityCode: {
+    flexShrink: 1,
     fontSize: 9,
     fontWeight: '800',
     letterSpacing: 0.6,
@@ -576,6 +587,7 @@ const styles = StyleSheet.create({
     marginTop: 1,
   },
   scaleStatusBtn: {
+    marginLeft: 8,
     width: 44,
     height: 44,
     borderRadius: 14,

@@ -4,6 +4,12 @@ import { expect, jest, test } from '@jest/globals';
 import type { Panel } from '../screens/user/HomePanel';
 import { HomePanel } from '../screens/user/HomePanel';
 import { apiClient } from '../services/api';
+import { NotificationsButton } from '../screens/shared/NotificationsScreen';
+import {
+  collectorUpdates,
+  facilityUpdates,
+  householdUpdates,
+} from '../services/notification.service';
 
 jest.mock('../services/api', () => ({ apiClient: { get: jest.fn(), post: jest.fn() } }));
 jest.mock('@react-navigation/native', () => ({
@@ -25,7 +31,7 @@ function setup(panel: Panel) {
     explore: jest.fn(),
     home: { data: undefined, error: '', loading: false, reload: jest.fn() },
   };
-  return { ...render(React.createElement(HomePanel, props)), list };
+  return { ...render(React.createElement(HomePanel, props)), list, close: props.close };
 }
 test('guide supports material lookup and starts a listing without a network call', () => {
   const screen = setup('Recycling Guide');
@@ -34,6 +40,8 @@ test('guide supports material lookup and starts a listing without a network call
   expect(screen.queryByText('Textiles')).toBeNull();
   fireEvent.press(screen.getByText('List waste'));
   expect(screen.list).toHaveBeenCalled();
+  fireEvent.press(screen.getByText('Done'));
+  expect(screen.close).toHaveBeenCalled();
 });
 test('donation form publishes a real offer payload and reloads the directory', async () => {
   jest.mocked(apiClient.get).mockResolvedValue({ data: { data: [] } });
@@ -59,4 +67,59 @@ test('shows empty reward inventory without invented deals', async () => {
   jest.mocked(apiClient.get).mockResolvedValue({ data: { data: [] } });
   const screen = setup('Voucher Perks');
   expect(await screen.findByText('No partner vouchers are available yet.')).toBeTruthy();
+});
+
+function openUpdates(load: typeof householdUpdates) {
+  const onSelect = jest.fn();
+  const screen = render(React.createElement(NotificationsButton, { load, onSelect }));
+  fireEvent.press(screen.getByLabelText('Notifications'));
+  return { ...screen, onSelect };
+}
+
+test('household notifications open the selected pickup and dismiss the panel', async () => {
+  const pickup = {
+    id: 'pickup-1',
+    status: 'COMPLETED',
+    updated_at: '2026-01-01T12:00:00Z',
+    waste_type: 'Paper',
+  };
+  jest.mocked(apiClient.get).mockResolvedValueOnce({ data: { data: { requests: [pickup] } } });
+  const screen = openUpdates(householdUpdates);
+  fireEvent.press(await screen.findByText('Pickup completed'));
+  expect(apiClient.get).toHaveBeenLastCalledWith('/community/home');
+  expect(screen.onSelect).toHaveBeenCalledWith(expect.objectContaining({ id: pickup.id }));
+  expect(screen.queryByText('Recent updates')).toBeNull();
+});
+
+test('collector notifications retry failed requests and show an empty inbox', async () => {
+  jest
+    .mocked(apiClient.get)
+    .mockRejectedValueOnce(new Error('Offline'))
+    .mockResolvedValueOnce({ data: { data: [] } });
+  const screen = openUpdates(collectorUpdates);
+  fireEvent.press(await screen.findByText('Try again'));
+  expect(await screen.findByText('No notifications yet.')).toBeTruthy();
+  expect(apiClient.get).toHaveBeenLastCalledWith('/collector/pickups');
+  fireEvent.press(screen.getByText('Done'));
+  expect(screen.queryByText('No notifications yet.')).toBeNull();
+});
+
+test('facility notifications distinguish verification and intake updates', async () => {
+  jest.mocked(apiClient.get).mockResolvedValueOnce({
+    data: {
+      data: {
+        profile: { verification_status: 'APPROVED' },
+        recent_intake: [
+          { id: 'record-1', category_name: 'Glass', quantity_kg: 20, status: 'SORTED' },
+        ],
+      },
+    },
+  });
+  const screen = openUpdates(facilityUpdates);
+  expect(await screen.findByText('Facility verification approved')).toBeTruthy();
+  expect(apiClient.get).toHaveBeenLastCalledWith('/recycling/dashboard');
+  fireEvent.press(screen.getByText('Intake sorted'));
+  expect(screen.onSelect).toHaveBeenCalledWith(
+    expect.objectContaining({ kind: 'intake', id: 'record-1' })
+  );
 });

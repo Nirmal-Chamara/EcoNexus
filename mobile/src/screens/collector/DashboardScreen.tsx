@@ -15,6 +15,8 @@ import {
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useAuth } from '../../context/AuthContext';
+import { NotificationsButton } from '../shared/NotificationsScreen';
+import { collectorUpdates } from '../../services/notification.service';
 import { collectorService } from '../../services/collector.service';
 import { pickupService } from '../../services/pickup.service';
 import { socketService } from '../../services/socket.service';
@@ -243,20 +245,30 @@ export default function DashboardScreen() {
     >
       {/* ── Top Header ────────────────────────────────────────── */}
       <View style={styles.topHeader}>
-        <View>
+        <View style={styles.headerTitleGroup}>
           <Text style={styles.brandSmall}>ECONEXUS</Text>
           <Text style={styles.dashboardTitle}>Collector Dashboard</Text>
         </View>
         <View style={styles.headerRightActions}>
-          <TouchableOpacity style={styles.notificationBtn}>
-            <Text style={styles.bellIcon}>🔔</Text>
-            <View style={styles.notifBadgeDot} />
-          </TouchableOpacity>
-          <View style={styles.headerAvatar}>
+          <NotificationsButton
+            load={collectorUpdates}
+            onSelect={(item) => navigation.navigate('RequestsTab', {
+              screen: 'RequestDetails',
+              params: { pickupId: item.id },
+              initial: false,
+            })}
+          />
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Profile"
+            style={styles.headerAvatar}
+            hitSlop={3}
+            onPress={() => navigation.navigate('ProfileTab', { screen: 'Profile' })}
+          >
             <Text style={styles.headerAvatarText}>
-              {user?.name?.charAt(0) || profile?.name?.charAt(0) || 'K'}
+              {(user?.name?.charAt(0) || profile?.name?.charAt(0) || 'C').toUpperCase()}
             </Text>
-          </View>
+          </TouchableOpacity>
         </View>
       </View>
 
@@ -788,33 +800,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
   },
-  notificationBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    alignItems: 'center',
-    justifyContent: 'center',
-    position: 'relative',
-  },
-  bellIcon: {
-    fontSize: 16,
-  },
-  notifBadgeDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 3.5,
-    backgroundColor: '#F59E0B',
-    position: 'absolute',
-    top: 7,
-    right: 7,
-  },
+  headerTitleGroup: { flex: 1, paddingRight: 8 },
   headerAvatar: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     backgroundColor: '#D1FAE5',
     borderWidth: 1.5,
     borderColor: '#10B981',

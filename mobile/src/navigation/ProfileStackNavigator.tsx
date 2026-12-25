@@ -30,7 +30,8 @@ export default function ProfileStackNavigator() {
       screenOptions={{
         headerShown: false,
         animation: 'slide_from_right',
-        contentStyle: { backgroundColor: 'transparent' },
+        contentStyle: { backgroundColor: '#F8FAF9' },
+        statusBarStyle: 'dark',
       }}
     >
       <Stack.Screen name="Profile" component={ProfileScreen} />
