@@ -13,6 +13,12 @@
 For the complete physical-device acceptance path, follow [mobile-auth-smoke.md](./mobile-auth-smoke.md).
 For the timed presentation flow, follow [mobile-demo-script.md](./mobile-demo-script.md).
 
+## Google sign-in on the local web app
+
+Open [EcoNexus on localhost](http://localhost:8081) in a regular browser. The development Google web client accepts exactly `http://localhost:8081` as its redirect URI. The Expo popup and the page that opens it need the same origin. Keep the EcoNexus Expo server running on port 8081.
+
+If Expo opens a second local port, selecting **Continue with Google** switches to port 8081 with the chosen role. Select **Continue with Google** again there. No credentials move between origins. For a hosted build, register its exact HTTPS callback in Google Cloud and keep the callback on the app's origin.
+
 ## Auth state and API usage
 
 `AuthProvider` wraps the app and exposes `useAuth()` from `mobile/src/context/AuthContext.tsx`:

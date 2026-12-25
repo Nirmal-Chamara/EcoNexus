@@ -28,7 +28,7 @@ In a second PowerShell window:
 ```powershell
 cd C:\path\to\EcoNexus\mobile
 npm install
-# Copy .env.example to .env and use the computer LAN IP for a physical phone.
+# Copy .env.example to .env. Expo LAN mode resolves localhost on a phone to the development computer.
 npm start
 ```
 
