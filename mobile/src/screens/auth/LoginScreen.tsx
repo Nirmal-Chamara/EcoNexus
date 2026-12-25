@@ -326,7 +326,7 @@ export default function LoginScreen({ navigation }: Props) {
             {biometricAvailable && (
               <Pressable
                 accessibilityRole="switch"
-                accessibilityLabel="Use Bio ID to unlock this session"
+                accessibilityLabel="Unlock your saved session with Face ID or fingerprint"
                 accessibilityState={{ checked: biometricEnabled }}
                 onPress={toggleBiometric}
                 style={[styles.bioIdPill, biometricEnabled && styles.bioIdPillActive]}
@@ -336,7 +336,7 @@ export default function LoginScreen({ navigation }: Props) {
                   size={16}
                   color={biometricEnabled ? '#047857' : '#059669'}
                 />
-                <Text style={styles.bioIdText}>Bio ID</Text>
+                <Text style={styles.bioIdText}>Biometric unlock</Text>
               </Pressable>
             )}
           </View>

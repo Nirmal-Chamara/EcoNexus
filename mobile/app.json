@@ -6,7 +6,7 @@
     "version": "1.0.0",
     "icon": "./assets/logo.png",
     "orientation": "portrait",
-    "userInterfaceStyle": "dark",
+    "userInterfaceStyle": "light",
     "splash": {
       "image": "./assets/logo.png",
       "resizeMode": "contain",
@@ -50,9 +50,8 @@
         {
           "iosUrlScheme": "com.googleusercontent.apps.49217448520-208gq92hpbbnsqlok3uaub5i6604vrtu"
         }
-      ]
-      "expo-web-browser",
-      "expo-font"
+      ],
+      "expo-web-browser"
     ],
     "extra": {
       "eas": {

@@ -2,10 +2,10 @@
 
 export const colors = {
   // ── Brand ─────────────────────────────────────
-  primary: '#10B981', // F1.1 brief; pending Figma verification
-  primaryDark: '#047857', // Pressed / deep green
+  primary: '#006C49',
+  primaryDark: '#064E3B',
   primaryLight: '#6EE7B7', // Soft accent
-  primaryMuted: '#D1FAE5', // Subtle tint
+  primaryMuted: '#D5F7E6',
   lime: '#ACF847', // Highlight buttons ("+ New Waste", Publish)
   mintBackground: '#ECFDF5',
   neutral50: '#F9FAFB',
@@ -20,34 +20,34 @@ export const colors = {
   neutral900: '#111827',
 
   // ── Backgrounds ───────────────────────────────
-  background: '#0A0F0D', // Near-black canvas
-  surface: '#111A14', // Card / elevated surface
-  surfaceAlt: '#182419', // Input fields, alternative surface
-  lavender: '#E2E7FF', // Tabs / chips (inactive)
-  border: '#1F3022', // Subtle dividers & input borders
+  background: '#F1FAF6',
+  surface: '#FFFFFF',
+  surfaceAlt: '#ECF8F2',
+  lavender: '#DFF4EB',
+  border: '#D6E9E0',
   borderFocus: '#10B981', // Focused input border
 
   // ── Text ──────────────────────────────────────
-  textPrimary: '#F0FDF4', // Near-white headings
-  textSecondary: '#A7F3D0', // Soft muted descriptors
-  textMuted: '#9CA3AF', // Readable placeholder/helper text on dark surfaces
-  textInverse: '#0A0F0D', // Text on primary button
+  textPrimary: '#132E27',
+  textSecondary: '#426459',
+  textMuted: '#526960',
+  textInverse: '#FFFFFF',
 
   // ── Status ────────────────────────────────────
-  error: '#F87171',
-  errorSurface: '#1C0707',
+  error: '#B42318',
+  errorSurface: '#FEF2F2',
   warning: '#F59E0B',
   warningText: '#B26A00',
-  warningSurface: '#1C1107',
+  warningSurface: '#FFF7E5',
   success: '#22C55E',
-  successSurface: '#071C0D',
+  successSurface: '#DCFCE7',
   info: '#3B82F6',
 
   // ── Role Badges ───────────────────────────────
-  roleUser: '#22C55E',
-  roleCollector: '#F59E0B',
-  roleCenter: '#3B82F6',
-  roleAdmin: '#A855F7',
+  roleUser: '#047857',
+  roleCollector: '#047857',
+  roleCenter: '#047857',
+  roleAdmin: '#047857',
 
   // ── Utility ───────────────────────────────────
   white: '#FFFFFF',

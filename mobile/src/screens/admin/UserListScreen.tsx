@@ -464,7 +464,7 @@ export default function UserListScreen() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: '#F8FAF9',
+    backgroundColor: '#F1FAF6',
   },
 
   // Header
@@ -477,7 +477,7 @@ const styles = StyleSheet.create({
     paddingBottom: 12,
     borderBottomWidth: 1,
     borderBottomColor: '#E2E8F0',
-    backgroundColor: '#F8FAF9',
+    backgroundColor: '#F1FAF6',
   },
   headerLeft: {
     flexDirection: 'row',

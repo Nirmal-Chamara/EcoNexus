@@ -400,7 +400,7 @@ export class AdminService {
       pool.query(`
         SELECT
           v.id, v.requested_role, v.organization_name, v.registration_no,
-          v.document_url, v.status, v.created_at,
+          v.document_url, v.evidence_version, v.status, v.created_at,
           u.id AS user_id, u.name AS user_name, u.email AS user_email, u.phone AS user_phone,
           (u.email_verified_at IS NOT NULL) AS email_verified,
           cp.vehicle_type, cp.vehicle_capacity

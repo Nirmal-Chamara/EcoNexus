@@ -202,7 +202,7 @@ export default function CapacityScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F1FAF6',
   },
   content: {
     padding: 16,
@@ -213,7 +213,7 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F1FAF6',
     padding: 24,
   },
   loadingText: {
@@ -326,7 +326,7 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   textInput: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F1FAF6',
     borderRadius: 12,
     borderWidth: 1,
     borderColor: '#E2E8F0',

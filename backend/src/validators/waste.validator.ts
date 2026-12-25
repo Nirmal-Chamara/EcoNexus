@@ -5,6 +5,8 @@ export const idRule = [param("id").isUUID()];
 const todayLocal = () => new Date().toLocaleDateString("en-CA"); // YYYY-MM-DD
 
 export const listingRules = [
+  body("categoryIds").optional().isArray({min:1,max:30}),
+  body("categoryIds.*").isInt({min:1}).toInt(),
   body("categoryId").isInt({ min: 1 }).toInt(),
   body("title").optional({ values: "falsy" }).trim().isLength({ min: 3, max: 100 }),
   body("description").optional({ values: "null" }).trim().isLength({ max: 1000 }),
@@ -31,6 +33,8 @@ export const requestRules = [
     .custom((v) => String(v).slice(0, 10) >= todayLocal())
     .withMessage("must be today or later"),
   body("timeSlot").isIn(["morning", "afternoon", "evening"]),
+  body("transport").optional().isIn(["pickup","dropoff"]),
+  body("contactPhone").optional().matches(/^\+?[0-9]{9,15}$/),
   body("dispatchMode").optional().isIn(["smart", "specific"]),
   body("preferredCollectorId").optional({ values: "null" }).isUUID(),
   body("dispatchMode")

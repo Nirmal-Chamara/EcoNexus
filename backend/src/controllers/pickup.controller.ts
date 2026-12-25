@@ -4,6 +4,15 @@ import { MatchingService } from '../algorithms/matching/matching.service';
 import { AppError } from '../utils/AppError';
 
 export class PickupController {
+  static async getOpen(_req: Request, res: Response, next: NextFunction) {
+    try {
+      const data = await PickupService.getOpenPickups();
+      res.json({ data, count: data.length });
+    } catch (error) {
+      next(error);
+    }
+  }
+
   /**
    * POST /api/pickup/request
    * User creates a new pickup request

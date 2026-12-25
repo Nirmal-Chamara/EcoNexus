@@ -16,7 +16,7 @@ export const onboardingTheme = {
 
   // Canvas & Surfaces
   canvas: '#FFFFFF',           // Main background
-  canvasAlt: '#F8FAFC',        // Secondary canvas background (light slate tint)
+  canvasAlt: '#F1FAF6',        // Secondary canvas background (light slate tint)
   cardBackground: '#FFFFFF',   // Card background
   cardBorder: '#E2E8F0',       // Standard subtle border
   cardBorderHighlight: '#10B981', // Selected/Active card border

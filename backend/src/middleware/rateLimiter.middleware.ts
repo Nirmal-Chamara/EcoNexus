@@ -37,11 +37,12 @@ export const forgotPasswordLimiter = rateLimit({
 
 /**
  * General API Rate Limiter
- * Allows 100 requests per 15 minutes per IP
+ * Allows 100 requests per 15 minutes per IP in release environments,
+ * and a relaxed limit in local development/test so multi-tab polling does not 429.
  */
 export const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 100,
+  max: process.env.NODE_ENV === 'production' || process.env.NODE_ENV === 'staging' ? 100 : 1000,
   standardHeaders: true,
   legacyHeaders: false,
   handler: (_req, _res, next) => {

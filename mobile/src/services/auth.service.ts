@@ -13,7 +13,23 @@ export const authService = {
    * Register a new user account.
    */
   async register(input: RegisterInput): Promise<AuthResponse> {
-    const response = await apiClient.post<ApiEnvelope<AuthResponse>>('/auth/register', input);
+    const { documents, ...fields } = input;
+    if (documents?.length) {
+      const body = new FormData();
+      for (const [name, value] of Object.entries(fields)) {
+        if (value !== undefined) body.append(name, value);
+      }
+      for (const file of documents) {
+        body.append('documents', file.file ?? ({
+          uri: file.uri, name: file.name, type: file.mimeType || 'application/octet-stream',
+        } as unknown as Blob));
+      }
+      const response = await apiClient.post<ApiEnvelope<AuthResponse>>('/auth/register', body, {
+        headers: { 'Content-Type': 'multipart/form-data' }, timeout: 60000,
+      });
+      return response.data.data;
+    }
+    const response = await apiClient.post<ApiEnvelope<AuthResponse>>('/auth/register', fields);
     return response.data.data;
   },
 

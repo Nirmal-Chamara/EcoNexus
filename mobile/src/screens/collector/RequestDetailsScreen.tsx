@@ -441,11 +441,11 @@ export default function RequestDetailsScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F8FAF9',
+    backgroundColor: '#F1FAF6',
   },
   centerContainer: {
     flex: 1,
-    backgroundColor: '#F8FAF9',
+    backgroundColor: '#F1FAF6',
     alignItems: 'center',
     justifyContent: 'center',
     padding: 24,
@@ -619,7 +619,7 @@ const styles = StyleSheet.create({
   },
   webAddressRow: {
     flexDirection: 'row',
-    backgroundColor: '#F8FAF9',
+    backgroundColor: '#F1FAF6',
     padding: 12,
     borderRadius: 12,
     borderWidth: 1,
@@ -774,7 +774,7 @@ const styles = StyleSheet.create({
 
   /* Instructions Box */
   instructionsBox: {
-    backgroundColor: '#F8FAF9',
+    backgroundColor: '#F1FAF6',
     borderRadius: 14,
     padding: 12,
     marginTop: 12,

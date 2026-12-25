@@ -168,6 +168,18 @@ const materials = [
 ];
 function Guide({ list, explore }: { list: () => void; explore: () => void }) {
   const [term, setTerm] = useState('');
+  const quiz = [
+    { item: 'An empty water bottle made of PET', answer: 'Plastic' },
+    { item: 'A flattened shipping box', answer: 'Cardboard' },
+    { item: 'An old newspaper', answer: 'Paper' },
+    { item: 'An aluminium drink can', answer: 'Metal' },
+    { item: 'An empty jam jar', answer: 'Glass' },
+  ];
+  const [index, setIndex] = useState(0);
+  const [choice, setChoice] = useState('');
+  const [score, setScore] = useState(0);
+  const question = quiz[index];
+  const [expanded, setExpanded] = useState('');
   const results = materials.filter((m) =>
     m.join(' ').toLowerCase().includes(term.trim().toLowerCase())
   );
@@ -180,6 +192,63 @@ function Guide({ list, explore }: { list: () => void; explore: () => void }) {
         value={term}
         onChangeText={setTerm}
       />
+      {!term.trim() && (
+        <Card tone="mint" style={s.stack}>
+          <AppText variant="section">Sorting practice</AppText>
+          {question ? (
+            <>
+              <AppText>
+                Item {index + 1} of {quiz.length} / {score} correct
+              </AppText>
+              <AppText variant="bodyStrong">{question.item}</AppText>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                {quiz.map((q) => (
+                  <Chip
+                    key={q.answer}
+                    label={q.answer}
+                    selected={choice === q.answer}
+                    onPress={() => {
+                      if (choice) return;
+                      setChoice(q.answer);
+                      if (q.answer === question.answer) setScore((n) => n + 1);
+                    }}
+                  />
+                ))}
+              </View>
+              {!!choice && (
+                <>
+                  <AppText variant="bodyStrong">
+                    {choice === question.answer
+                      ? 'Correct!'
+                      : 'Sort this as ' + question.answer + '.'}
+                  </AppText>
+                  <AppText>{materials.find((m) => m[0] === question.answer)?.[1]}</AppText>
+                  <Button
+                    label={index === quiz.length - 1 ? 'See score' : 'Next item'}
+                    onPress={() => {
+                      setChoice('');
+                      setIndex((n) => n + 1);
+                    }}
+                  />
+                </>
+              )}
+            </>
+          ) : (
+            <>
+              <AppText>
+                {score} of {quiz.length} correct
+              </AppText>
+              <Button
+                label="Try again"
+                onPress={() => {
+                  setScore(0);
+                  setIndex(0);
+                }}
+              />
+            </>
+          )}
+        </Card>
+      )}
       <AppText variant="muted">Local rules vary. Check accepted materials before drop-off.</AppText>
       <View style={s.row}>
         <Button label="Find centers" onPress={explore} />
@@ -188,8 +257,12 @@ function Guide({ list, explore }: { list: () => void; explore: () => void }) {
       {!results.length && <AppText>No matching material. Try another term.</AppText>}
       {results.map(([title, tip]) => (
         <Card key={title} style={s.stack}>
-          <AppText variant="section">{title}</AppText>
-          <AppText>{tip}</AppText>
+          <Chip
+            label={title}
+            selected={expanded === title}
+            onPress={() => setExpanded(expanded === title ? '' : title)}
+          />
+          {(expanded === title || !!term.trim()) && <AppText>{tip}</AppText>}
         </Card>
       ))}
     </>

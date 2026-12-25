@@ -1,3 +1,5 @@
+import type { NavigatorScreenParams } from '@react-navigation/native';
+import type { AdminVerificationsStackParamList } from './AdminStackNavigator';
 import React from 'react';
 import type { NavigatorScreenParams } from '@react-navigation/native';
 import type { AdminVerificationsStackParamList } from './AdminStackNavigator';
@@ -9,8 +11,7 @@ import {
   VerificationsStackNavigator,
 } from './AdminStackNavigator';
 import ProfileStackNavigator from './ProfileStackNavigator';
-import { colors } from '../theme/colors';
-import { roleTabScreenOptions, TabIcon } from './tabBar';
+import { themedTabs, TabIcon } from './tabBar';
 
 export type AdminTabParamList = {
   Dashboard: undefined;
@@ -24,14 +25,28 @@ const Tab = createBottomTabNavigator<AdminTabParamList>();
 
 export default function AdminNavigator() {
   return (
-    <Tab.Navigator screenOptions={roleTabScreenOptions(colors.roleAdmin)}>
+    <Tab.Navigator
+      screenOptions={{
+        headerShown: false,
+        tabBarStyle: themedTabs.tabBar,
+        tabBarLabelStyle: themedTabs.tabBarLabel,
+        tabBarActiveTintColor: '#059669',
+        tabBarInactiveTintColor: '#6B7280',
+        tabBarHideOnKeyboard: true,
+      }}
+    >
       <Tab.Screen
         name="Dashboard"
         component={DashboardStackNavigator}
         options={{
           tabBarLabel: 'Dashboard',
           tabBarIcon: ({ focused, color, size }) => (
-            <TabIcon icon="bar-chart-outline" focused={focused} color={color} size={size} />
+            <TabIcon
+              icon={focused ? 'grid' : 'grid-outline'}
+              focused={focused}
+              color={color}
+              size={size}
+            />
           ),
         }}
       />
@@ -51,7 +66,12 @@ export default function AdminNavigator() {
         options={{
           tabBarLabel: 'Verify',
           tabBarIcon: ({ focused, color, size }) => (
-            <TabIcon icon="checkmark-done-outline" focused={focused} color={color} size={size} />
+            <TabIcon
+              icon={focused ? 'shield-checkmark' : 'shield-checkmark-outline'}
+              focused={focused}
+              color={color}
+              size={size}
+            />
           ),
         }}
       />

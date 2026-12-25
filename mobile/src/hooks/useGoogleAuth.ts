@@ -58,11 +58,16 @@ function getGoogleClientId(): string {
   return env.GOOGLE_WEB_CLIENT_ID || '';
 }
 
+function hasNativeSignIn() {
+  return TurboModuleRegistry.get('RNGoogleSignin') != null;
+}
+
 function isPlatformConfigured(requiresNonce: boolean): boolean {
   const hasNativeSdk = Boolean(getNativeGoogleSignin());
   if (Platform.OS === 'web' || requiresNonce || !hasNativeSdk) {
     return Boolean(getGoogleClientId());
   }
+  if (!hasNativeSignIn()) return false;
   if (Platform.OS === 'ios') {
     return Boolean(env.GOOGLE_WEB_CLIENT_ID && env.GOOGLE_IOS_CLIENT_ID);
   }
@@ -156,6 +161,7 @@ export function useGoogleAuth(options?: {
         }
       };
 
+      let cancelledCode: string | undefined;
       try {
         const useAuthSession = Platform.OS === 'web' || Boolean(onIdentity) || !nativeGoogle;
         if (!isPlatformConfigured(Boolean(onIdentity))) {

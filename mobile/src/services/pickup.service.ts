@@ -12,6 +12,11 @@ interface ApiResponse<T> {
 }
 
 export const pickupService = {
+  async getOpenPickups(): Promise<PickupRequest[]> {
+    const response = await apiClient.get<ApiResponse<PickupRequest[]>>('/pickup/open');
+    return response.data.data;
+  },
+
   /**
    * POST /pickup/request — User submits a new waste pickup request
    */

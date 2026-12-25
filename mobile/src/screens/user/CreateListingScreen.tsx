@@ -4,6 +4,7 @@ import {
   ActivityIndicator,
   Alert,
   Image,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -29,7 +30,7 @@ import {
 const MAX_PHOTOS = 4;
 const PHOTO_LABELS = ['Front view', 'Close-up', 'Side view', 'Detail'];
 const CHIPS = [1, 5, 10, 25];
-const POINTS_PER_KG = 15; // placeholder: same rate the backend uses
+const POINTS_PER_KG = 30;
 
 const SIZES: {
   key: ContainerSize;
@@ -54,11 +55,25 @@ const CATEGORY_ICONS: Record<string, keyof typeof Ionicons.glyphMap> = {
 
 type Props = {
   initialPhoto?: string;
+  initialCategory?: number;
   listingId?: string; // set when editing an existing listing
   onDone: (listingId: string, goNext: boolean) => void;
 };
 
-export default function CreateListingScreen({ listingId, initialPhoto, onDone }: Props) {
+function showAlert(title: string, message: string) {
+  if (Platform.OS === 'web' && typeof window !== 'undefined') {
+    window.alert(`${title}\n\n${message}`);
+  } else {
+    Alert.alert(title, message);
+  }
+}
+
+export default function CreateListingScreen({
+  listingId,
+  initialPhoto,
+  initialCategory,
+  onDone,
+}: Props) {
   const editing = !!listingId;
 
   const [categories, setCategories] = useState<WasteCategory[]>([]);
@@ -66,19 +81,22 @@ export default function CreateListingScreen({ listingId, initialPhoto, onDone }:
   const [loadingListing, setLoadingListing] = useState(editing);
   const [currentStatus, setCurrentStatus] = useState<'draft' | 'active'>('draft');
   const [photos, setPhotos] = useState<string[]>(initialPhoto ? [initialPhoto] : []); // local file paths or existing https URLs
-  const [categoryId, setCategoryId] = useState<number | null>(null);
+  const [categoryIds, setCategoryIds] = useState<number[]>(
+    initialCategory ? [initialCategory] : []
+  );
   const [weight, setWeight] = useState(5);
   const [size, setSize] = useState<ContainerSize>('medium');
   const [isCleaned, setIsCleaned] = useState(false);
   const [isSorted, setIsSorted] = useState(false);
   const [notes, setNotes] = useState('');
   const [busy, setBusy] = useState<'draft' | 'active' | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
 
   useEffect(() => {
     getCategories()
       .then(setCategories)
       .catch(() =>
-        Alert.alert('Could not load categories', 'Check your connection and try again.')
+        showAlert('Could not load categories', 'Check your connection and try again.')
       )
       .finally(() => setLoadingCats(false));
   }, []);
@@ -88,7 +106,7 @@ export default function CreateListingScreen({ listingId, initialPhoto, onDone }:
     if (!listingId) return;
     getListing(listingId)
       .then((l) => {
-        setCategoryId(l.category_id);
+        setCategoryIds(l.category_ids ?? [l.category_id]);
         setWeight(Math.min(50, Number(l.quantity)) || 5);
         setSize(l.container_size ?? 'medium');
         setIsCleaned(!!l.is_cleaned);
@@ -97,12 +115,16 @@ export default function CreateListingScreen({ listingId, initialPhoto, onDone }:
         setPhotos((l.images ?? []).map((i) => i.url));
         setCurrentStatus(l.status === 'draft' ? 'draft' : 'active');
       })
-      .catch(() => Alert.alert('Could not load this listing', 'Go back and try again.'))
+      .catch(() => showAlert('Could not load this listing', 'Go back and try again.'))
       .finally(() => setLoadingListing(false));
   }, [listingId]);
 
   const addPhoto = () => {
     if (photos.length >= MAX_PHOTOS) return;
+    if (Platform.OS === 'web') {
+      void pick(false);
+      return;
+    }
     Alert.alert('Add photo', 'Where is the photo from?', [
       { text: 'Camera', onPress: () => pick(true) },
       { text: 'Gallery', onPress: () => pick(false) },
@@ -116,7 +138,7 @@ export default function CreateListingScreen({ listingId, initialPhoto, onDone }:
         ? await ImagePicker.requestCameraPermissionsAsync()
         : await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!perm.granted) {
-        Alert.alert('Permission needed', 'Please allow access in your phone settings.');
+        showAlert('Permission needed', 'Please allow access in your phone settings.');
         return;
       }
       const result = useCamera
@@ -126,9 +148,12 @@ export default function CreateListingScreen({ listingId, initialPhoto, onDone }:
             quality: 0.7,
             legacy: true,
           });
-      if (!result.canceled) setPhotos((p) => [...p, result.assets[0].uri].slice(0, MAX_PHOTOS));
+      if (!result.canceled) {
+        setFormError(null);
+        setPhotos((p) => [...p, result.assets[0].uri].slice(0, MAX_PHOTOS));
+      }
     } catch {
-      Alert.alert(
+      showAlert(
         'Could not open photos',
         useCamera
           ? 'The camera is not available on this device.'
@@ -137,17 +162,23 @@ export default function CreateListingScreen({ listingId, initialPhoto, onDone }:
     }
   };
 
-  const removePhoto = (i: number) => setPhotos((p) => p.filter((_, idx) => idx !== i));
+  const removePhoto = (i: number) => {
+    setFormError(null);
+    setPhotos((p) => p.filter((_, idx) => idx !== i));
+  };
 
   const addWeight = (n: number) => setWeight((w) => Math.min(50, Math.round((w + n) * 2) / 2));
 
   const submit = async (status: 'draft' | 'active') => {
-    if (categoryId === null) {
-      Alert.alert('Choose a category', 'Pick the material type first.');
+    setFormError(null);
+    if (!categoryIds.length) {
+      setFormError('Please select a material category above before continuing.');
+      showAlert('Choose a category', 'Pick the material type first.');
       return;
     }
-    if (photos.length === 0) {
-      Alert.alert('Add a photo', 'Add at least one photo of the waste.');
+    if (photos.length === 0 && Platform.OS !== 'web') {
+      setFormError('Add at least one photo of the waste before continuing.');
+      showAlert('Add a photo', 'Add at least one photo of the waste.');
       return;
     }
 
@@ -155,12 +186,24 @@ export default function CreateListingScreen({ listingId, initialPhoto, onDone }:
     try {
       const uploaded = [];
       for (let i = 0; i < photos.length; i++) {
-        // Photos already saved on the server are reused; new ones are uploaded
-        const url = photos[i].startsWith('http') ? photos[i] : await uploadImage(photos[i]);
-        uploaded.push({ url, label: PHOTO_LABELS[i] });
+        if (photos[i].startsWith('http')) {
+          uploaded.push({ url: photos[i], label: PHOTO_LABELS[i] });
+          continue;
+        }
+        try {
+          const url = await uploadImage(photos[i]);
+          uploaded.push({ url, label: PHOTO_LABELS[i] });
+        } catch (uploadErr) {
+          if (Platform.OS === 'web') {
+            console.warn('Skipping web photo upload failure:', uploadErr);
+            continue;
+          }
+          throw uploadErr;
+        }
       }
       const payload = {
-        categoryId,
+        categoryId: categoryIds[0],
+        categoryIds,
         description: notes.trim() || undefined,
         quantity: weight,
         unit: 'kg' as const,
@@ -180,7 +223,8 @@ export default function CreateListingScreen({ listingId, initialPhoto, onDone }:
         : e instanceof Error
           ? e.message
           : 'Something went wrong.';
-      Alert.alert('Could not save listing', msg);
+      setFormError(msg);
+      showAlert('Could not save listing', msg);
     } finally {
       setBusy(null);
     }
@@ -258,17 +302,22 @@ export default function CreateListingScreen({ listingId, initialPhoto, onDone }:
 
       {/* Category */}
       <View style={styles.gap10}>
-        <AppText variant="section">Material Category</AppText>
+        <AppText variant="section">Materials ({categoryIds.length})</AppText>
+        <AppText variant="muted">Select all that apply. Enter the combined quantity once.</AppText>
         {loadingCats ? (
           <ActivityIndicator color={colors.primary} />
         ) : (
           <View style={styles.catGrid}>
             {categories.map((c) => {
-              const selected = c.id === categoryId;
+              const selected = categoryIds.includes(c.id);
               return (
                 <Pressable
                   key={c.id}
-                  onPress={() => setCategoryId(c.id)}
+                  onPress={() =>
+                    setCategoryIds((ids) =>
+                      ids.includes(c.id) ? ids.filter((n) => n !== c.id) : [...ids, c.id]
+                    )
+                  }
                   style={[
                     styles.cat,
                     selected && { borderColor: colors.primary, backgroundColor: colors.mint },
@@ -375,6 +424,15 @@ export default function CreateListingScreen({ listingId, initialPhoto, onDone }:
         <AppText variant="number">+{points} EcoPoints</AppText>
         <AppText variant="caption">Final points depend on the verified weight at pickup.</AppText>
       </Card>
+
+      {formError && (
+        <View style={styles.errorBanner} accessibilityRole="alert">
+          <Ionicons name="alert-circle" size={18} color={colors.danger} />
+          <AppText variant="caption" color={colors.danger} style={{ flex: 1 }}>
+            {formError}
+          </AppText>
+        </View>
+      )}
 
       {/* Buttons */}
       {!editing && (
@@ -568,5 +626,15 @@ const styles = StyleSheet.create({
     fontFamily: fonts.body,
     fontSize: 14,
     color: colors.ink,
+  },
+  errorBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    padding: 12,
+    borderRadius: radii.md,
+    backgroundColor: colors.dangerSoft,
+    borderWidth: 1,
+    borderColor: colors.danger,
   },
 });

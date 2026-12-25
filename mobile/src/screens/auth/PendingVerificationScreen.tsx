@@ -133,9 +133,14 @@ export default function PendingVerificationScreen() {
       <Text style={styles.title}>Verification Pending</Text>
       <Text style={styles.subtitle}>
         Hi <Text style={styles.highlightName}>{user?.name || 'Partner'}</Text>! Your{' '}
-        <Text style={styles.highlightRole}>{roleLabel}</Text> account has been submitted for
-        compliance and operations review.
+        <Text style={styles.highlightRole}>{roleLabel}</Text> account is awaiting review.
       </Text>
+      {!!user?.member_no && (
+        <Text selectable style={styles.accountValue}>
+          Registration number: {user.member_no}
+        </Text>
+      )}
+      <VerificationEvidence />
 
       {/* ── 4. 3-Step Verification Pipeline ───────────────────────── */}
       <View style={styles.pipelineCard}>
@@ -199,7 +204,7 @@ export default function PendingVerificationScreen() {
           <Text style={styles.accountLabel}>Account Status:</Text>
           <View style={styles.statusBadge}>
             <View style={styles.statusDot} />
-            <Text style={styles.statusText}>Under Admin Review</Text>
+            <Text style={styles.statusText}>Pending verification</Text>
           </View>
         </View>
       </View>
@@ -229,11 +234,9 @@ export default function PendingVerificationScreen() {
               <Ionicons name="mail-unread-outline" size={20} color="#2563EB" />
             </View>
             <View style={styles.cardText}>
-              <Text style={styles.cardTitle}>You'll be notified</Text>
+              <Text style={styles.cardTitle}>Check your status</Text>
               <Text style={styles.cardDesc}>
-                An official approval email will be sent to{' '}
-                <Text style={styles.emailHighlight}>{user?.email}</Text> once your fleet dispatch
-                tools and dashboard are activated.
+                Refresh this screen after review to check your account status.
               </Text>
             </View>
           </View>

@@ -1,3 +1,5 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import VerificationEvidence, { type Evidence } from '../../components/common/VerificationEvidence';
 /**
  * VerificationDetailScreen.tsx
  *
@@ -126,14 +128,14 @@ function InfoRow({
   value,
   valueColor,
 }: {
-  icon: string;
+  icon: React.ComponentProps<typeof Ionicons>['name'];
   label: string;
   value: string;
   valueColor?: string;
 }) {
   return (
     <View style={styles.infoRow}>
-      <Text style={styles.infoIcon}>{icon}</Text>
+      <Ionicons name={icon} size={21} color="#047857" />
       <View style={styles.infoContent}>
         <Text style={styles.infoLabel}>{label}</Text>
         <Text style={[styles.infoValue, valueColor ? { color: valueColor } : undefined]}>
@@ -184,14 +186,14 @@ function VerificationReview({ verification }: { verification: VerificationReques
         return;
       }
       const verb = decision === 'APPROVED' ? 'approve' : 'reject';
-      const emoji = decision === 'APPROVED' ? '✅' : '❌';
       const style = decision === 'APPROVED' ? 'default' : 'destructive';
 
       const executeDecision = async () => {
         try {
           setSubmitting(decision);
           setError(null);
-          await adminService.processVerification(item.id, {
+          const result = await adminService.processVerification(item.id, {
+            evidence_version: item.evidence_version ?? undefined,
             status: decision,
             review_note: reviewNote.trim() || undefined,
           });
@@ -199,10 +201,10 @@ function VerificationReview({ verification }: { verification: VerificationReques
           setDecision(decision);
           setSuccessMessage(
             decision === 'APPROVED'
-              ? 'Verification approved successfully.'
+              ? 'Approved. EcoNexus ID ' + (result.member_no ?? 'issued')
               : 'Verification rejected successfully.'
           );
-          navigationTimer.current = setTimeout(() => navigation.goBack(), 1200);
+          navigationTimer.current = setTimeout(() => navigation.goBack(), 3500);
         } catch (error: unknown) {
           setError(mapApiError(error, `Failed to ${verb} request.`));
         } finally {
@@ -223,7 +225,7 @@ function VerificationReview({ verification }: { verification: VerificationReques
       }
 
       Alert.alert(
-        `${emoji} ${decision === 'APPROVED' ? 'Approve' : 'Reject'} Request`,
+        `${decision === 'APPROVED' ? 'Approve' : 'Reject'} Request`,
         decision === 'APPROVED'
           ? `Approving will grant ${item.user_name} the ${getRoleLabel(item.requested_role)} role and activate their account.`
           : `Rejecting will deny ${item.user_name}'s request. You can provide a reason in the review note.`,
@@ -319,19 +321,35 @@ function VerificationReview({ verification }: { verification: VerificationReques
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Organization Details</Text>
           <View style={styles.infoCard}>
-            <InfoRow
-              icon="🏢"
-              label="Organization Name"
-              value={item.organization_name ?? 'Not provided'}
-            />
+            {item.organization_name && (
+              <InfoRow
+                icon="business-outline"
+                label="Organization Name"
+                value={item.organization_name}
+              />
+            )}
+            {item.member_no && (
+              <>
+                <View style={styles.divider} />
+                <InfoRow
+                  icon="id-card-outline"
+                  label="Registration Number"
+                  value={item.member_no}
+                />
+              </>
+            )}
+            {item.registration_no && (
+              <>
+                <View style={styles.divider} />
+                <InfoRow
+                  icon="document-text-outline"
+                  label="Official permit or certificate"
+                  value={item.registration_no}
+                />
+              </>
+            )}
             <View style={styles.divider} />
-            <InfoRow
-              icon="🔢"
-              label="Registration Number"
-              value={item.registration_no ?? 'Not provided'}
-            />
-            <View style={styles.divider} />
-            <InfoRow icon="🆔" label="Request ID" value={item.id} />
+            <InfoRow icon="finger-print-outline" label="Request ID" value={item.id} />
           </View>
         </View>
 
@@ -358,8 +376,14 @@ function VerificationReview({ verification }: { verification: VerificationReques
             <View style={styles.noDocBanner}>
               <Text style={styles.noDocText}>No valid HTTPS document link was submitted.</Text>
             </View>
-          )}
-        </View>
+            <Text style={styles.docChevron}>›</Text>
+          </TouchableOpacity>
+        )}
+        {!ready && !isProcessed && (
+          <Text style={styles.noDocText}>
+            This application is missing required registration details or documents.
+          </Text>
+        )}
 
         {/* ── Error Banner ─────────────────────────────────────────────── */}
         {error ? (
@@ -405,7 +429,7 @@ function VerificationReview({ verification }: { verification: VerificationReques
                 <ActivityIndicator color={colors.textInverse} size="small" />
               ) : (
                 <>
-                  <Text style={styles.approveBtnIcon}>✅</Text>
+                  <Ionicons name="checkmark-circle-outline" size={23} color="#FFFFFF" />
                   <Text style={styles.approveBtnText}>Approve Request</Text>
                 </>
               )}
@@ -413,9 +437,9 @@ function VerificationReview({ verification }: { verification: VerificationReques
 
             {/* Reject */}
             <TouchableOpacity
-              style={[styles.rejectBtn, submitting ? styles.btnDisabled : undefined]}
+              style={[styles.rejectBtn, submitting || !proof ? styles.btnDisabled : undefined]}
               onPress={() => handleProcess('REJECTED')}
-              disabled={!!submitting}
+              disabled={!!submitting || !proof}
               activeOpacity={0.8}
               testID="reject-btn"
             >
@@ -423,7 +447,7 @@ function VerificationReview({ verification }: { verification: VerificationReques
                 <ActivityIndicator color={colors.error} size="small" />
               ) : (
                 <>
-                  <Text style={styles.rejectBtnIcon}>❌</Text>
+                  <Ionicons name="close-circle-outline" size={23} color="#DC2626" />
                   <Text style={styles.rejectBtnText}>Reject Request</Text>
                 </>
               )}
@@ -437,7 +461,11 @@ function VerificationReview({ verification }: { verification: VerificationReques
               { backgroundColor: statusColor + '11', borderColor: statusColor + '44' },
             ]}
           >
-            <Text style={[styles.outcomeEmoji]}>{item.status === 'APPROVED' ? '✅' : '❌'}</Text>
+            <Ionicons
+              name={item.status === 'APPROVED' ? 'checkmark-circle' : 'close-circle'}
+              size={28}
+              color={statusColor}
+            />
             <View style={styles.outcomeContent}>
               <Text style={[styles.outcomeTitle, { color: statusColor }]}>
                 {item.status === 'APPROVED' ? 'Request Approved' : 'Request Rejected'}
@@ -458,7 +486,7 @@ function VerificationReview({ verification }: { verification: VerificationReques
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#F8FAF9' },
+  screen: { flex: 1, backgroundColor: '#F1FAF6' },
   scroll: { flex: 1 },
   scrollContent: { paddingBottom: 48 },
 

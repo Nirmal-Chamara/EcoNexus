@@ -78,10 +78,10 @@ export default function CollectorManagementScreen() {
 
       const msg =
         status === 'APPROVED'
-          ? `Hauler ${item.user_name} Approved & Activated!`
+          ? `Collector ${item.user_name} Approved & Activated!`
           : `Application for ${item.user_name} has been rejected.`;
       if (Platform.OS === 'web') window.alert(msg);
-      else Alert.alert(status === 'APPROVED' ? 'Hauler Activated 🎉' : 'Application Rejected', msg);
+      else Alert.alert(status === 'APPROVED' ? 'Collector Activated 🎉' : 'Application Rejected', msg);
     } catch (e: any) {
       const err = e?.message || 'Failed to update verification status.';
       if (Platform.OS === 'web') window.alert(err);
@@ -94,7 +94,7 @@ export default function CollectorManagementScreen() {
   const handleApprovePreview = (name: string, vehicle: string) => {
     const msg = `Preview Approval (${name})\n• Vehicle: ${vehicle}\n• Connect live Admin session to persist database verification.`;
     if (Platform.OS === 'web') window.alert(msg);
-    else Alert.alert('Hauler Preview 🎉', msg);
+    else Alert.alert('Collector Preview 🎉', msg);
   };
 
   const handleRejectPreview = (name: string) => {
@@ -136,7 +136,7 @@ export default function CollectorManagementScreen() {
     ];
     if (rows.length === 1) {
       rows.push(
-        '"PREVIEW","ECO-H01","Kamal Perera","hauler.kamal@econexus.com","ACTIVE","2026-12-01"',
+        '"PREVIEW","ECO-H01","Kamal Perera","collector.kamal@econexus.com","ACTIVE","2026-12-01"',
         '"PREVIEW","ECO-H02","Sunil Dharmasena","Tata Ace WP-CAD-4912","PENDING_VERIFICATION","2026-12-16"'
       );
     }
@@ -153,7 +153,7 @@ export default function CollectorManagementScreen() {
       document.body.removeChild(link);
       URL.revokeObjectURL(url);
       window.alert(
-        `Fleet Compliance Audit CSV downloaded!\n• Active Haulers: ${activeFleetCount}\n• Compliance: ${complianceRate}%`
+        `Fleet Compliance Audit CSV downloaded!\n• Active Collectors: ${activeFleetCount}\n• Compliance: ${complianceRate}%`
       );
       return;
     }
@@ -161,7 +161,7 @@ export default function CollectorManagementScreen() {
     try {
       await Share.share({ title: 'EcoNexus Fleet Compliance Audit', message: csvContent });
     } catch {
-      Alert.alert('Audit Ready 📄', `Active Haulers: ${activeFleetCount} • Compliance: ${complianceRate}%`);
+      Alert.alert('Audit Ready 📄', `Active Collectors: ${activeFleetCount} • Compliance: ${complianceRate}%`);
     }
   };
 
@@ -176,7 +176,7 @@ export default function CollectorManagementScreen() {
       <View style={styles.header}>
         <View style={{ flex: 1 }}>
           <Text style={styles.commandTag}>LOGISTICS COMMAND</Text>
-          <Text style={styles.headerTitle}>Collector & Hauler Fleet</Text>
+          <Text style={styles.headerTitle}>Collector & Collector Fleet</Text>
         </View>
         <View style={styles.adminBadge}>
           {loading ? (
@@ -229,7 +229,7 @@ export default function CollectorManagementScreen() {
           onPress={() => setActiveFilter('ACTIVE')}
         >
           <Text style={[styles.filterChipText, activeFilter === 'ACTIVE' && styles.filterChipTextActive]}>
-            Active Haulers ({activeCountDisplay})
+            Active Collectors ({activeCountDisplay})
           </Text>
         </TouchableOpacity>
 
@@ -281,7 +281,7 @@ export default function CollectorManagementScreen() {
                   <View style={styles.vehicleInfoBox}>
                     <Ionicons name="car" size={16} color="#059669" />
                     <Text style={styles.vehicleInfoText}>
-                      {item.organization_name || 'Independent Hauler'}
+                      {item.organization_name || 'Independent Collector'}
                       {item.registration_no ? ` • Reg #${item.registration_no}` : ''}
                     </Text>
                   </View>
@@ -296,7 +296,7 @@ export default function CollectorManagementScreen() {
                     ) : (
                       <>
                         <Ionicons name="checkmark-circle-outline" size={16} color="#FFFFFF" />
-                        <Text style={styles.primaryApproveBtnText}>Approve & Issue Hauler ID</Text>
+                        <Text style={styles.primaryApproveBtnText}>Approve & Issue Collector ID</Text>
                       </>
                     )}
                   </TouchableOpacity>
@@ -383,7 +383,7 @@ export default function CollectorManagementScreen() {
                   onPress={() => handleApprovePreview('Sunil Dharmasena', 'Tata Ace WP-CAD-4912')}
                 >
                   <Ionicons name="checkmark-circle-outline" size={16} color="#FFFFFF" />
-                  <Text style={styles.primaryApproveBtnText}>Approve & Issue Hauler ID</Text>
+                  <Text style={styles.primaryApproveBtnText}>Approve & Issue Collector ID</Text>
                 </TouchableOpacity>
 
                 <View style={styles.subActionsRow}>
@@ -473,7 +473,7 @@ export default function CollectorManagementScreen() {
         <>
           <View style={styles.sectionHeaderRow}>
             <Text style={styles.sectionTitle}>
-              {activeFilter === 'ACTIVE' ? 'Fleet Health & Performance' : 'Flagged & Probation Haulers'}
+              {activeFilter === 'ACTIVE' ? 'Fleet Health & Performance' : 'Flagged & Probation Collectors'}
             </Text>
             <TouchableOpacity onPress={onRefresh}>
               <Text style={styles.reviewAllText}>Sync Fleet</Text>
@@ -481,30 +481,30 @@ export default function CollectorManagementScreen() {
           </View>
 
           {isLiveMode && (activeFilter === 'ACTIVE' ? activeHaulerUsers : flaggedHaulerUsers).length > 0 ? (
-            (activeFilter === 'ACTIVE' ? activeHaulerUsers : flaggedHaulerUsers).map((hauler) => (
-              <View key={hauler.id} style={styles.haulerCard}>
+            (activeFilter === 'ACTIVE' ? activeHaulerUsers : flaggedHaulerUsers).map((collector) => (
+              <View key={collector.id} style={styles.haulerCard}>
                 <View style={styles.haulerTopRow}>
                   <View style={styles.haulerAvatarCircle}>
-                    <Text style={{ fontSize: 18 }}>{hauler.status === 'ACTIVE' ? '🚛' : '⚠️'}</Text>
+                    <Text style={{ fontSize: 18 }}>{collector.status === 'ACTIVE' ? '🚛' : '⚠️'}</Text>
                   </View>
                   <View style={{ flex: 1 }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                      <Text style={styles.haulerName}>{hauler.name}</Text>
-                      {hauler.status === 'ACTIVE' ? (
+                      <Text style={styles.haulerName}>{collector.name}</Text>
+                      {collector.status === 'ACTIVE' ? (
                         <Ionicons name="checkmark-circle" size={14} color="#059669" />
                       ) : (
                         <View style={styles.probationBadge}>
-                          <Text style={styles.probationText}>{hauler.status}</Text>
+                          <Text style={styles.probationText}>{collector.status}</Text>
                         </View>
                       )}
                     </View>
                     <Text style={styles.haulerSub}>
-                      {hauler.organization_name || hauler.email}
+                      {collector.organization_name || collector.email}
                     </Text>
                   </View>
                   <View style={styles.ratingPill}>
                     <Ionicons name="star" size={12} color="#F59E0B" />
-                    <Text style={styles.ratingText}>{hauler.status === 'ACTIVE' ? '4.9' : 'Review'}</Text>
+                    <Text style={styles.ratingText}>{collector.status === 'ACTIVE' ? '4.9' : 'Review'}</Text>
                   </View>
                 </View>
               </View>
@@ -512,7 +512,7 @@ export default function CollectorManagementScreen() {
           ) : isLiveMode ? (
             <View style={styles.haulerCard}>
               <Text style={styles.haulerName}>
-                {activeFilter === 'ACTIVE' ? 'No active haulers found' : 'No flagged haulers right now'}
+                {activeFilter === 'ACTIVE' ? 'No active collectors found' : 'No flagged collectors right now'}
               </Text>
               <Text style={styles.haulerSub}>Fleet compliance status is up to date.</Text>
             </View>
@@ -529,7 +529,7 @@ export default function CollectorManagementScreen() {
                         <Text style={styles.haulerName}>Kamal Perera</Text>
                         <Ionicons name="checkmark-circle" size={14} color="#059669" />
                       </View>
-                      <Text style={styles.haulerSub}>Hauler AWP-9214 • Top Tier</Text>
+                      <Text style={styles.haulerSub}>Collector AWP-9214 • Top Tier</Text>
                     </View>
                     <View style={styles.ratingPill}>
                       <Ionicons name="star" size={12} color="#F59E0B" />
@@ -581,7 +581,7 @@ export default function CollectorManagementScreen() {
                           <Text style={styles.probationText}>PROBATION</Text>
                         </View>
                       </View>
-                      <Text style={styles.haulerSub}>Hauler BWP-8804 • 3 Sensors</Text>
+                      <Text style={styles.haulerSub}>Collector BWP-8804 • 3 Sensors</Text>
                     </View>
                     <View style={styles.ratingPill}>
                       <Ionicons name="star" size={12} color="#F59E0B" />
@@ -621,10 +621,10 @@ export default function CollectorManagementScreen() {
       <View style={styles.bottomButtonsSection}>
         <TouchableOpacity
           style={styles.addHaulerBtn}
-          onPress={() => Alert.alert('Add Hauler', 'Opening manual hauler registration form...')}
+          onPress={() => Alert.alert('Add Collector', 'Opening manual collector registration form...')}
         >
           <Ionicons name="person-add-outline" size={18} color="#FFFFFF" />
-          <Text style={styles.addHaulerBtnText}>Add New Hauler Manually</Text>
+          <Text style={styles.addHaulerBtnText}>Add New Collector Manually</Text>
         </TouchableOpacity>
 
         <TouchableOpacity
@@ -644,7 +644,7 @@ export default function CollectorManagementScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F1FAF6',
   },
   content: {
     padding: 16,
@@ -862,7 +862,7 @@ const styles = StyleSheet.create({
   vehicleInfoBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F1FAF6',
     borderRadius: 8,
     padding: 8,
     gap: 6,
@@ -972,7 +972,7 @@ const styles = StyleSheet.create({
     color: '#EF4444',
   },
 
-  /* Hauler Health Card */
+  /* Collector Health Card */
   haulerCard: {
     backgroundColor: '#FFFFFF',
     borderRadius: 14,
@@ -1021,7 +1021,7 @@ const styles = StyleSheet.create({
   },
   haulerMetricsRow: {
     flexDirection: 'row',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F1FAF6',
     borderRadius: 8,
     padding: 8,
     marginBottom: 10,

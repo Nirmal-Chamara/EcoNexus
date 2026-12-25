@@ -1,5 +1,6 @@
 import { act, renderHook } from '@testing-library/react-native';
-import { beforeEach, expect, jest, test } from '@jest/globals';
+import { TurboModuleRegistry } from 'react-native';
+import { afterEach, beforeEach, expect, jest, test } from '@jest/globals';
 import { useGoogleAuth } from '../hooks/useGoogleAuth';
 import { googleWebRedirect, googleStartIntent } from '../navigation/googleWeb';
 import { env } from '../config/env';
@@ -40,7 +41,9 @@ jest.mock('../config/env', () => ({
 type GoogleLogin = ReturnType<typeof useAuth>['signInWithGoogle'];
 const signIn = jest.fn<GoogleLogin>();
 
+afterEach(() => { jest.restoreAllMocks(); });
 beforeEach(() => {
+  jest.spyOn(TurboModuleRegistry, 'get').mockReturnValue({});
   jest.clearAllMocks();
   env.GOOGLE_WEB_CLIENT_ID = '';
   env.GOOGLE_ANDROID_CLIENT_ID = '';

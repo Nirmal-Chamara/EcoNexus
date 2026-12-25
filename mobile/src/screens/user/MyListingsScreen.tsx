@@ -136,6 +136,7 @@ export default function MyListingsScreen({ navigation }: Props) {
     try {
       await updateListing(item.id, {
         categoryId: item.category_id,
+        categoryIds:item.category_ids,
         description: item.description || undefined,
         quantity: Number(item.quantity),
         unit: item.unit,
@@ -399,7 +400,7 @@ function ListingCard({
 
       {!selecting && (item.status === 'requested' || item.status === 'scheduled') && (
         <Button
-          label={item.status === 'scheduled' ? 'Track Live Hauler' : 'View Request'}
+          label={item.status === 'scheduled' ? 'Track pickup' : 'View Request'}
           icon="navigate-outline"
           onPress={onTrack}
         />

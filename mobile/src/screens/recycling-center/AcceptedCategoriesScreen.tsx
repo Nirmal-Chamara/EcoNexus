@@ -165,7 +165,7 @@ export default function AcceptedCategoriesScreen() {
           <View style={styles.infoBanner}>
             <Ionicons name="information-circle" size={20} color="#0284C7" />
             <Text style={styles.infoBannerText}>
-              Haulers and drop-off listings will only dispatch materials that match your accepted
+              Collectors and drop-off listings will only dispatch materials that match your accepted
               waste categories below.
             </Text>
           </View>
@@ -295,7 +295,7 @@ export default function AcceptedCategoriesScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F8FAF9',
+    backgroundColor: '#F1FAF6',
   },
   header: {
     flexDirection: 'row',
@@ -508,7 +508,7 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 19,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F1FAF6',
     alignItems: 'center',
     justifyContent: 'center',
   },

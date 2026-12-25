@@ -1,8 +1,17 @@
 import { z } from 'zod';
 import { phoneSchema } from './contact.validator';
 
-export const userRoleSchema = z.enum(['USER', 'COLLECTOR', 'RECYCLING_CENTER', 'ADMIN']);
-export const publicEnrollmentRoleSchema = z.enum(['USER', 'COLLECTOR', 'RECYCLING_CENTER']);
+export const userRoleSchema = z.enum([
+  'USER',
+  'COLLECTOR',
+  'RECYCLING_CENTER',
+  'ADMIN',
+]);
+export const publicEnrollmentRoleSchema = z.enum([
+  'USER',
+  'COLLECTOR',
+  'RECYCLING_CENTER',
+]);
 
 export const partnerDetails = z.object({
   organizationName: z.string().trim().min(2).max(150),
@@ -54,7 +63,17 @@ export const resetPasswordRequestSchema = z.object({
   }),
 });
 export const emailVerificationConfirmSchema = z.object({
-  body: z.object({ token: z.string().trim().regex(/^[a-fA-F0-9]{64}$/, 'Enter the verification code from your email') }).strict(),
+  body: z
+    .object({
+      token: z
+        .string()
+        .trim()
+        .regex(
+          /^[a-fA-F0-9]{64}$/,
+          'Enter the verification code from your email'
+        ),
+    })
+    .strict(),
 });
 
 export const resetPasswordConfirmSchema = z.object({

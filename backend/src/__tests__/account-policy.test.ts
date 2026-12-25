@@ -20,7 +20,9 @@ let application: {
   organization_name?: string;
   registration_no?: string;
   document_url?: string;
+  evidence_version?: string;
 };
+let hasFile: boolean;
 let adminCount: number;
 let query: jest.Mock;
 let release: jest.Mock;
@@ -38,10 +40,15 @@ beforeEach(() => {
     registration_no: 'REG123',
     document_url: 'https://private.example.test/document',
   };
+  hasFile = true;
   adminCount = 2;
   query = jest.fn(async (sql: string, values?: unknown[]) => {
     if (sql.startsWith('SELECT id, role, status'))
       return { rows: [values?.[0] === actorId ? actor : target] };
+    if (sql.startsWith('SELECT 1 FROM verification_files'))
+      return { rowCount: hasFile ? 1 : 0 };
+    if (sql.startsWith('SELECT member_no'))
+      return { rows: [{ member_no: 'COL-000001' }] };
     if (sql.startsWith('SELECT COUNT'))
       return { rows: [{ count: adminCount }] };
     if (sql.startsWith('SELECT user_id'))

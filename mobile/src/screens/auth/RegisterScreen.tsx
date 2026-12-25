@@ -1,3 +1,5 @@
+import CurrentLocation from '../../components/common/CurrentLocation';
+import type { DocumentPickerAsset } from 'expo-document-picker';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import React, { useEffect, useRef, useState } from 'react';
 import {
@@ -103,10 +105,7 @@ function PasswordStrength({ password }: { password: string }) {
         {Array.from({ length: 5 }, (_, index) => (
           <View
             key={index}
-            style={[
-              styles.strengthBar,
-              index < score && { backgroundColor: tone },
-            ]}
+            style={[styles.strengthBar, index < score && { backgroundColor: tone }]}
           />
         ))}
       </View>
@@ -177,6 +176,29 @@ function RegistrationForm({ navigation, route }: Props) {
     return () => subscription.remove();
   }, [step]);
 
+  const [files, setFiles] = useState<DocumentPickerAsset[]>([]);
+  const [pickupAddress, setPickupAddress] = useState('');
+  const [permit, setPermit] = useState('');
+  const [uploadError, setUploadError] = useState('');
+  async function choose() {
+    setUploadError('');
+    try {
+      const picker = await import('expo-document-picker');
+      const result = await picker.getDocumentAsync({
+        type: ['image/jpeg', 'image/png', 'application/pdf'],
+        multiple: true,
+        copyToCacheDirectory: true,
+      });
+      if (result.canceled) return;
+      if (result.assets.length > 3 || result.assets.some((f) => (f.size ?? 0) > 5242880)) {
+        setUploadError('Select up to three files, each 5 MB or smaller.');
+        return;
+      }
+      setFiles(result.assets);
+    } catch {
+      setUploadError('Could not open the file picker.');
+    }
+  }
   const nextStep = async () => {
     const fields =
       step === 0
@@ -187,16 +209,31 @@ function RegistrationForm({ navigation, route }: Props) {
             ? [...partnerFields]
             : [];
     const valid = fields.length === 0 || (await trigger(fields as (keyof RegisterForm)[]));
+    if (step === 2 && !requiresOrg && pickupAddress.trim() && pickupAddress.trim().length < 5) {
+      setUploadError('Enter your full pickup address or leave it blank.');
+      return;
+    }
+    if (step === 2 && requiresOrg && (!permit.trim() || !files.length)) {
+      setUploadError('Enter the number on your permit and attach your documents.');
+      return;
+    }
     if (valid) setStep((current) => Math.min(current + 1, STEPS.length - 1));
   };
 
   const onSubmit = async (data: RegisterForm) => {
     try {
+      if (requiresOrg && (!files.length || !permit.trim())) {
+        setStep(2);
+        setUploadError('Enter your permit number and choose documents.');
+        return;
+      }
       await signUp({
         name: data.name,
         email: data.email,
         password: data.password,
         role: data.role,
+        pickupAddress: requiresOrg ? undefined : pickupAddress.trim() || undefined,
+        ...(requiresOrg ? { permitNumber: permit.trim(), documents: files } : {}),
         phone: data.phone || undefined,
         ...(requiresOrg && {
           organizationName: data.organizationName,
@@ -206,6 +243,17 @@ function RegistrationForm({ navigation, route }: Props) {
       });
     } catch (error: unknown) {
       const code = axios.isAxiosError(error) ? error.response?.data?.code : undefined;
+      if (
+        requiresOrg &&
+        axios.isAxiosError(error) &&
+        (code === 'DOCUMENTS_REQUIRED' ||
+          error.response?.status === 400 ||
+          error.response?.status === 413)
+      ) {
+        setUploadError(error.response?.data?.message || 'Check the permit and documents.');
+        setStep(2);
+        return;
+      }
       const field = code === 'PHONE_EXISTS' ? 'phone' : 'email';
       setError(field, { message: mapApiError(error, 'Registration failed. Please try again.') });
       setStep(1);
@@ -273,12 +321,7 @@ function RegistrationForm({ navigation, route }: Props) {
                   </Text>
                 </View>
                 {index < STEPS.length - 1 && (
-                  <View
-                    style={[
-                      styles.stepLine,
-                      index < step && styles.stepLineActive,
-                    ]}
-                  />
+                  <View style={[styles.stepLine, index < step && styles.stepLineActive]} />
                 )}
               </React.Fragment>
             );
@@ -311,17 +354,11 @@ function RegistrationForm({ navigation, route }: Props) {
                         accessibilityLabel={role.label}
                         accessibilityState={{ checked: isSelected }}
                         onPress={() => onChange(role.id)}
-                        style={[
-                          styles.roleCard,
-                          isSelected && styles.roleCardActive,
-                        ]}
+                        style={[styles.roleCard, isSelected && styles.roleCardActive]}
                       >
                         {/* Icon circle */}
                         <View
-                          style={[
-                            styles.roleIconCircle,
-                            isSelected && styles.roleIconCircleActive,
-                          ]}
+                          style={[styles.roleIconCircle, isSelected && styles.roleIconCircleActive]}
                         >
                           <Ionicons
                             name={role.iconName}
@@ -333,12 +370,7 @@ function RegistrationForm({ navigation, route }: Props) {
                         {/* Text info */}
                         <View style={styles.roleInfo}>
                           <View style={styles.roleTitleRow}>
-                            <Text
-                              style={[
-                                styles.roleLabel,
-                                isSelected && styles.roleLabelActive,
-                              ]}
-                            >
+                            <Text style={[styles.roleLabel, isSelected && styles.roleLabelActive]}>
                               {role.label}
                             </Text>
                             {role.badge && (
@@ -351,15 +383,8 @@ function RegistrationForm({ navigation, route }: Props) {
                         </View>
 
                         {/* Radio selection circle */}
-                        <View
-                          style={[
-                            styles.radio,
-                            isSelected && styles.radioActive,
-                          ]}
-                        >
-                          {isSelected && (
-                            <Ionicons name="checkmark" size={13} color="#FFFFFF" />
-                          )}
+                        <View style={[styles.radio, isSelected && styles.radioActive]}>
+                          {isSelected && <Ionicons name="checkmark" size={13} color="#FFFFFF" />}
                         </View>
                       </Pressable>
                     );
@@ -381,7 +406,12 @@ function RegistrationForm({ navigation, route }: Props) {
                 name="name"
                 render={({ field: { onChange, onBlur, value } }) => (
                   <View style={[styles.inputBox, errors.name && styles.inputBoxError]}>
-                    <Ionicons name="person-outline" size={19} color="#9CA3AF" style={styles.inputLeadingIcon} />
+                    <Ionicons
+                      name="person-outline"
+                      size={19}
+                      color="#9CA3AF"
+                      style={styles.inputLeadingIcon}
+                    />
                     <TextInput
                       value={value}
                       onChangeText={onChange}
@@ -416,7 +446,12 @@ function RegistrationForm({ navigation, route }: Props) {
                 name="email"
                 render={({ field: { onChange, onBlur, value } }) => (
                   <View style={[styles.inputBox, errors.email && styles.inputBoxError]}>
-                    <Ionicons name="mail-outline" size={19} color="#9CA3AF" style={styles.inputLeadingIcon} />
+                    <Ionicons
+                      name="mail-outline"
+                      size={19}
+                      color="#9CA3AF"
+                      style={styles.inputLeadingIcon}
+                    />
                     <TextInput
                       ref={emailRef}
                       value={value}
@@ -432,7 +467,10 @@ function RegistrationForm({ navigation, route }: Props) {
                       returnKeyType="next"
                       accessibilityLabel="Email address"
                       accessibilityHint={
-                        ['Email address', errors.email?.message || (emailIsValid ? 'Valid' : undefined)]
+                        [
+                          'Email address',
+                          errors.email?.message || (emailIsValid ? 'Valid' : undefined),
+                        ]
                           .filter(Boolean)
                           .join('. ') || undefined
                       }
@@ -456,7 +494,12 @@ function RegistrationForm({ navigation, route }: Props) {
                 name="phone"
                 render={({ field: { onChange, onBlur, value } }) => (
                   <View style={[styles.inputBox, errors.phone && styles.inputBoxError]}>
-                    <Ionicons name="call-outline" size={19} color="#9CA3AF" style={styles.inputLeadingIcon} />
+                    <Ionicons
+                      name="call-outline"
+                      size={19}
+                      color="#9CA3AF"
+                      style={styles.inputLeadingIcon}
+                    />
                     <TextInput
                       ref={phoneRef}
                       value={value}
@@ -487,7 +530,12 @@ function RegistrationForm({ navigation, route }: Props) {
                 name="password"
                 render={({ field: { onChange, onBlur, value } }) => (
                   <View style={[styles.inputBox, errors.password && styles.inputBoxError]}>
-                    <Ionicons name="lock-closed-outline" size={19} color="#9CA3AF" style={styles.inputLeadingIcon} />
+                    <Ionicons
+                      name="lock-closed-outline"
+                      size={19}
+                      color="#9CA3AF"
+                      style={styles.inputLeadingIcon}
+                    />
                     <TextInput
                       ref={passwordRef}
                       value={value}
@@ -533,7 +581,12 @@ function RegistrationForm({ navigation, route }: Props) {
                 name="confirmPassword"
                 render={({ field: { onChange, onBlur, value } }) => (
                   <View style={[styles.inputBox, errors.confirmPassword && styles.inputBoxError]}>
-                    <Ionicons name="lock-closed-outline" size={19} color="#9CA3AF" style={styles.inputLeadingIcon} />
+                    <Ionicons
+                      name="lock-closed-outline"
+                      size={19}
+                      color="#9CA3AF"
+                      style={styles.inputLeadingIcon}
+                    />
                     <TextInput
                       ref={confirmPasswordRef}
                       value={value}
@@ -604,10 +657,35 @@ function RegistrationForm({ navigation, route }: Props) {
                 <View style={styles.infoIconCircle}>
                   <Ionicons name="checkmark-done-circle-outline" size={28} color="#059669" />
                 </View>
-                <Text style={styles.cardTitle}>No organization details needed</Text>
+                <Text style={styles.cardTitle}>Pickup address (optional)</Text>
                 <Text style={styles.cardBody}>
-                  Household accounts can continue directly to the review step.
+                  Save your usual pickup location. You can change it for any collection.
                 </Text>
+                <CurrentLocation
+                  onUse={(value) => {
+                    setPickupAddress(value);
+                    setUploadError('');
+                  }}
+                />
+                <TextInput
+                  value={pickupAddress}
+                  onChangeText={(v) => {
+                    setPickupAddress(v);
+                    setUploadError('');
+                  }}
+                  maxLength={300}
+                  multiline
+                  placeholder="House number, street, town"
+                  style={{
+                    alignSelf: 'stretch',
+                    marginTop: 12,
+                    padding: 14,
+                    color: '#103C32',
+                    backgroundColor: '#F1FAF6',
+                    borderRadius: 14,
+                  }}
+                />
+                {!!uploadError && <Text style={styles.errorText}>{uploadError}</Text>}
               </View>
             )}
           </View>
@@ -651,6 +729,12 @@ function RegistrationForm({ navigation, route }: Props) {
                   <Text style={styles.reviewVal}>{watch('email')}</Text>
                 </View>
 
+                {!requiresOrg && !!pickupAddress.trim() && (
+                  <View style={styles.reviewItem}>
+                    <Text style={styles.reviewKey}>Pickup address</Text>
+                    <Text style={styles.reviewVal}>{pickupAddress.trim()}</Text>
+                  </View>
+                )}
                 {!!watch('phone') && (
                   <View style={styles.reviewItem}>
                     <Text style={styles.reviewKey}>Phone:</Text>

@@ -5,6 +5,8 @@ export type AccountStatus = 'ACTIVE' | 'PENDING_VERIFICATION' | 'REJECTED' | 'SU
 
 /** Exact user summary returned by login, registration and admin status updates. */
 export interface UserSummary {
+  address_text?: string | null;
+  member_no?: string | null;
   id: string;
   name: string;
   email: string;

@@ -4,9 +4,9 @@ import { colors, fonts, radii } from '../../theme/wasteTheme';
 
 const MAP: Record<string, { label: string; bg: string; fg: string }> = {
   draft: { label: 'Draft / Unlisted', bg: '#E8EAF3', fg: '#565E70' },
-  active: { label: 'Awaiting Hauler', bg: colors.amberBg, fg: colors.amberText },
-  requested: { label: 'Finding Hauler', bg: colors.amberBg, fg: colors.amberText },
-  scheduled: { label: 'Hauler Assigned', bg: colors.mint, fg: colors.primary },
+  active: { label: 'Awaiting Collector', bg: colors.amberBg, fg: colors.amberText },
+  requested: { label: 'Finding Collector', bg: colors.amberBg, fg: colors.amberText },
+  scheduled: { label: 'Collector Assigned', bg: colors.mint, fg: colors.primary },
   collected: { label: 'Completed', bg: colors.mint, fg: colors.primary },
   cancelled: { label: 'Cancelled', bg: colors.dangerSoft, fg: colors.danger },
 };
