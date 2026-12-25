@@ -1,5 +1,5 @@
 import { apiClient } from './api';
-import type { User } from '../types/user';
+import type { User, PartnerDetails } from '../types/user';
 
 export interface UpdateProfileInput {
   name?: string;
@@ -17,6 +17,10 @@ export interface UserProfileResponse {
 }
 
 export const userService = {
+  async completeVerification(details: PartnerDetails): Promise<void> {
+    await apiClient.patch('/users/me/verification', details);
+  },
+
   async getSignInMethods(): Promise<{ hasPassword: boolean; googleLinked: boolean }> {
     const response = await apiClient.get<{ data: { hasPassword: boolean; googleLinked: boolean } }>('/users/me/sign-in-methods');
     return response.data.data;

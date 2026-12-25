@@ -1,4 +1,7 @@
-import React, { useState } from 'react';
+import PartnerField, { partnerFields } from './PartnerField';
+import { partnerDetails } from '../../schemas/auth.schema';
+import { userService } from '../../services/user.service';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -29,7 +32,10 @@ export default function PendingVerificationScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const checkStatus = async () => {
+  const missing = user?.incompleteVerification;
+  const [draft, setDraft] = useState<Partial<Record<typeof partnerFields[number], string>>>({});
+  const [saving, setSaving] = useState(false);
+  const checkStatus = useCallback(async () => {
     setRefreshing(true);
     setError(null);
     try {
@@ -38,6 +44,28 @@ export default function PendingVerificationScreen() {
       setError(mapApiError(refreshError, 'Unable to check your status. Please try again.'));
     } finally {
       setRefreshing(false);
+    }
+  }, [refreshUser]);
+
+  useEffect(() => {
+    if (missing === undefined) void checkStatus();
+  }, [checkStatus, missing]);
+
+  const submitDetails = async () => {
+    const parsed = partnerDetails.safeParse({ ...missing, documentUrl: '', ...draft });
+    if (!parsed.success) {
+      setError(parsed.error.issues[0].message);
+      return;
+    }
+    setSaving(true);
+    setError(null);
+    try {
+      await userService.completeVerification(parsed.data);
+      await checkStatus();
+    } catch (err) {
+      setError(mapApiError(err, 'Could not submit your details. Check status and try again.'));
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -63,6 +91,29 @@ export default function PendingVerificationScreen() {
       }
     >
       {/* ── 1. Top Status Badge ───────────────────────────────────── */}
+      {missing === undefined ? (
+        <Text style={styles.subtitle}>Checking your application...</Text>
+      ) : missing ? (
+        <View style={styles.accountCard}>
+          <Text style={styles.cardTitle}>Complete your application</Text>
+          <Text style={styles.cardDesc}>Your {roleLabel} account needs these details before approval.</Text>
+          {partnerFields.map(name => (
+            <PartnerField key={name} name={name}
+              value={draft[name] ?? (name === 'documentUrl' ? '' : missing[name])}
+              onChange={value => setDraft(current => ({ ...current, [name]: value }))}
+            />
+          ))}
+          <TouchableOpacity
+            style={[styles.primaryBtn, { marginTop: 16 }]}
+            disabled={saving || refreshing}
+            accessibilityRole="button"
+            onPress={submitDetails}
+          >
+            <Text style={styles.primaryBtnText}>{saving ? 'Submitting...' : 'Submit for review'}</Text>
+          </TouchableOpacity>
+        </View>
+      ) : (
+      <>
       <View style={styles.topBadge}>
         <Ionicons name="time-outline" size={13} color="#D97706" />
         <Text style={styles.topBadgeText}>COMPLIANCE VERIFICATION • 1-2 BUSINESS DAYS</Text>
@@ -206,6 +257,8 @@ export default function PendingVerificationScreen() {
       </View>
 
       {/* ── 7. Error Alert Banner (if check fails) ─────────────────── */}
+      </>
+      )}
       {error && (
         <View style={styles.errorBanner}>
           <Ionicons name="alert-circle" size={16} color="#DC2626" />

@@ -19,17 +19,20 @@ describe('auth schemas', () => {
     expect(registerSchema.safeParse({ ...user, role: 'ADMIN' }).success).toBe(false);
   });
 
-  it('requires an organization name for partner registration', () => {
+  it.each(['COLLECTOR', 'RECYCLING_CENTER'])('requires complete credentials for %s', role => {
     const partner = {
       name: 'Alex Green',
       email: 'alex@example.com',
       password: 'StrongPass1',
-      role: 'COLLECTOR',
+      role,
+      organizationName: 'Green Collectors',
+      registrationNo: 'REG-1',
     };
     expect(registerSchema.safeParse(partner).success).toBe(false);
-    expect(
-      registerSchema.safeParse({ ...partner, organizationName: 'Green Collectors' }).success
-    ).toBe(true);
+    const complete = { ...partner, documentUrl: 'https://example.org/doc' };
+    expect(registerSchema.safeParse(complete).success).toBe(true);
+    expect(registerSchema.safeParse({ ...complete, registrationNo: ' ' }).success).toBe(false);
+    expect(registerSchema.safeParse({ ...complete, documentUrl: 'http://example.org' }).success).toBe(false);
   });
 
   it('validates the F4 confirmation field without sending it to the backend', () => {
