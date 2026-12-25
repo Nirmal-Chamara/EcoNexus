@@ -1,3 +1,4 @@
+import type { PoolClient } from 'pg';
 import { pool } from '../config/database';
 import { env } from '../config/env';
 import {
@@ -20,6 +21,7 @@ import {
   LoginInput,
   GoogleAuthInput,
   publicEnrollmentRoleSchema,
+  partnerDetails,
 } from '../validators/auth.validator';
 import { UserRole, AccountStatus } from '../types/express.d';
 
@@ -34,6 +36,24 @@ export interface AuthSessionResponse {
   };
   accessToken: string;
   refreshToken: string;
+}
+
+async function createPartnerApplication(
+  client: PoolClient,
+  userId: string,
+  role: 'COLLECTOR' | 'RECYCLING_CENTER',
+  input: RegisterInput | GoogleAuthInput['partner']
+) {
+  const details = partnerDetails.safeParse(input);
+  if (!details.success) {
+    throw new AppError(400, 'Provide complete partner registration details', 'VALIDATION_ERROR');
+  }
+  const { organizationName, registrationNo, documentUrl } = details.data;
+  await client.query(
+    `INSERT INTO verification_requests (user_id, requested_role, organization_name, registration_no, document_url)
+     VALUES ($1, $2, $3, $4, $5)`,
+    [userId, role, organizationName, registrationNo, documentUrl]
+  );
 }
 
 export class AuthService {
@@ -86,12 +106,8 @@ export class AuthService {
 
       const user = userRes.rows[0];
 
-      if (input.role === 'COLLECTOR' || input.role === 'RECYCLING_CENTER') {
-        await client.query(
-          `INSERT INTO verification_requests (user_id, requested_role, organization_name)
-           VALUES ($1, $2, $3)`,
-          [user.id, input.role, input.organizationName]
-        );
+      if (input.role !== 'USER') {
+        await createPartnerApplication(client, user.id, input.role, input);
       }
 
       if (!env.DEV_SKIP_EMAIL_VERIFICATION) {
@@ -465,7 +481,14 @@ export class AuthService {
             'GOOGLE_LINK_REQUIRED'
           );
         }
-        const role: UserRole = input.role || 'USER';
+        const role: UserRole = input.role;
+        if (input.signInOnly || (role !== 'USER' && !input.partner)) {
+          throw new AppError(
+            409,
+            'Choose an account type and complete your registration',
+            'GOOGLE_ENROLLMENT_REQUIRED'
+          );
+        }
         const initialStatus: AccountStatus =
           role === 'USER' ? 'ACTIVE' : 'PENDING_VERIFICATION';
 
@@ -487,12 +510,8 @@ export class AuthService {
         if (!user.email_verified_at && !env.DEV_SKIP_EMAIL_VERIFICATION)
           await EmailChallengeService.enqueue(client, user, 'VERIFY_EMAIL');
 
-        if (role === 'COLLECTOR' || role === 'RECYCLING_CENTER') {
-          await client.query(
-            `INSERT INTO verification_requests (user_id, requested_role)
-             VALUES ($1, $2)`,
-            [user.id, role]
-          );
+        if (role !== 'USER') {
+          await createPartnerApplication(client, user.id, role, input.partner);
         }
       }
 

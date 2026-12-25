@@ -4,6 +4,14 @@ import { phoneSchema } from './contact.validator';
 export const userRoleSchema = z.enum(['USER', 'COLLECTOR', 'RECYCLING_CENTER', 'ADMIN']);
 export const publicEnrollmentRoleSchema = z.enum(['USER', 'COLLECTOR', 'RECYCLING_CENTER']);
 
+export const partnerDetails = z.object({
+  organizationName: z.string().trim().min(2).max(150),
+  registrationNo: z.string().trim().min(1).max(100),
+  documentUrl: z.string().trim().url().regex(/^https:\/\/[^\s/]+/i, 'Provide an HTTPS document link'),
+});
+
+export const completeVerificationSchema = z.object({ body: partnerDetails });
+
 export const registerSchema = z.object({
   body: z.object({
     name: z.string().trim().min(2, 'Name must be at least 2 characters long').max(100),
@@ -16,17 +24,13 @@ export const registerSchema = z.object({
       .regex(/[0-9]/, 'Password must contain at least one number'),
     phone: phoneSchema.optional(),
     role: publicEnrollmentRoleSchema.default('USER'),
-    organizationName: z.string().trim().min(2).max(150).optional(),
+    ...partnerDetails.partial().shape,
   }).superRefine((body, ctx) => {
-    if (
-      (body.role === 'COLLECTOR' || body.role === 'RECYCLING_CENTER') &&
-      !body.organizationName
-    ) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['organizationName'],
-        message: 'Organization name is required for partner registration',
-      });
+    if (body.role === 'USER') return;
+    for (const key of partnerDetails.keyof().options) {
+      if (body[key] === undefined) {
+        ctx.addIssue({ code: 'custom', path: [key], message: key + ' is required for partner registration' });
+      }
     }
   }),
 });
@@ -84,6 +88,8 @@ export const googleAuthSchema = z.object({
     idToken: z.string().min(1, 'Google ID token is required'),
     nonce: z.string().min(16).max(128).optional(),
     role: googleAuthRoleSchema,
+    signInOnly: z.boolean().optional(),
+    partner: partnerDetails.optional(),
   }),
 });
 

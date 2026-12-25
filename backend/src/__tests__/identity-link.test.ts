@@ -309,3 +309,26 @@ it('returns sign-in capabilities without hashes, raw provider IDs or tokens', as
     googleLinked: false,
   });
 });
+
+it.each(['USER', 'COLLECTOR', 'RECYCLING_CENTER'] as const)(
+  'does not create a new %s account during a Google lookup or incomplete application',
+  async role => {
+    await expect(AuthService.loginWithGoogle({
+      idToken: proof.idToken, role, signInOnly: role === 'USER',
+    })).rejects.toMatchObject({ code: 'GOOGLE_ENROLLMENT_REQUIRED' });
+    noWrites();
+  }
+);
+
+it.each(['COLLECTOR', 'RECYCLING_CENTER'] as const)(
+  'creates a complete pending Google application for %s',
+  async role => {
+    target.role = role;
+    target.status = 'PENDING_VERIFICATION';
+    const partner = { organizationName: 'Green', registrationNo: 'REG-123', documentUrl: 'https://example.org/doc' };
+    const session = await AuthService.loginWithGoogle({ idToken: proof.idToken, role, partner });
+    expect(session.user.status).toBe('PENDING_VERIFICATION');
+    expect(query).toHaveBeenCalledWith(expect.stringContaining('INSERT INTO verification_requests'),
+      [target.id, role, partner.organizationName, partner.registrationNo, partner.documentUrl]);
+  }
+);
