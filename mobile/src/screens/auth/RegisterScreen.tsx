@@ -17,13 +17,17 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
+import GoogleRegistration from './GoogleRegistration';
+import { useGoogleAuth } from '../../hooks/useGoogleAuth';
 import { useAuth } from '../../hooks/useAuth';
 import type { UserRole } from '../../types/user';
 import type { AuthStackParamList } from '../../navigation/AuthNavigator';
 import { Button } from '../../components/common/Button';
+import GoogleSignInButton from '../../components/common/GoogleSignInButton';
 import EcoNexusLogo from '../../components/common/EcoNexusLogo';
 import { onboardingTheme } from '../../theme/onboardingTheme';
 import { radii, spacing, typography } from '../../theme';
+import PartnerField, { partnerFields, partnerFieldLabels } from './PartnerField';
 import { registerFormSchema } from '../../schemas/auth.schema';
 import { mapApiError } from '../../utils/errorMapper';
 import axios from 'axios';
@@ -110,11 +114,17 @@ function PasswordStrength({ password }: { password: string }) {
   );
 }
 
-export default function RegisterScreen({ navigation, route }: Props) {
+export default function RegisterScreen(props: Props) {
+  // A navigation shortcut can reuse this screen with a different enrollment intent.
+  const { partner, role } = props.route.params ?? {};
+  return <RegistrationForm key={enrollmentAccountRole(role, partner)} {...props} />;
+}
+
+function RegistrationForm({ navigation, route }: Props) {
   const { signUp } = useAuth();
+  const google = useGoogleAuth();
   const partnerMode = route.params?.partner === true;
-  const paramRole = route.params?.role;
-  const defaultRole = enrollmentAccountRole(paramRole, partnerMode);
+  const defaultRole = enrollmentAccountRole(route.params?.role, partnerMode);
 
   const [step, setStep] = useState(0);
   const [showPassword, setShowPassword] = useState(false);
@@ -124,7 +134,6 @@ export default function RegisterScreen({ navigation, route }: Props) {
   const phoneRef = useRef<TextInputInstance>(null);
   const passwordRef = useRef<TextInputInstance>(null);
   const confirmPasswordRef = useRef<TextInputInstance>(null);
-  const organizationRef = useRef<TextInputInstance>(null);
 
   const {
     control,
@@ -144,6 +153,8 @@ export default function RegisterScreen({ navigation, route }: Props) {
       phone: '',
       role: defaultRole,
       organizationName: '',
+      registrationNo: '',
+      documentUrl: '',
     },
   });
 
@@ -171,7 +182,7 @@ export default function RegisterScreen({ navigation, route }: Props) {
         : step === 1
           ? ['name', 'email', 'password', 'confirmPassword', 'phone']
           : step === 2 && requiresOrg
-            ? ['organizationName']
+            ? [...partnerFields]
             : [];
     const valid = fields.length === 0 || (await trigger(fields as (keyof RegisterForm)[]));
     if (valid) setStep((current) => Math.min(current + 1, STEPS.length - 1));
@@ -185,7 +196,11 @@ export default function RegisterScreen({ navigation, route }: Props) {
         password: data.password,
         role: data.role,
         phone: data.phone || undefined,
-        organizationName: requiresOrg ? data.organizationName || undefined : undefined,
+        ...(requiresOrg && {
+          organizationName: data.organizationName,
+          registrationNo: data.registrationNo,
+          documentUrl: data.documentUrl,
+        }),
       });
     } catch (error: unknown) {
       const code = axios.isAxiosError(error) ? error.response?.data?.code : undefined;
@@ -197,6 +212,8 @@ export default function RegisterScreen({ navigation, route }: Props) {
 
   const selectedRoleOption = ROLES.find((role) => role.id === selectedRole);
   const selectedRoleLabel = selectedRoleOption?.label ?? selectedRole;
+
+  if (google.enrollment) return <GoogleRegistration enrollment={google.enrollment} />;
 
   return (
     <KeyboardAvoidingView
@@ -264,8 +281,10 @@ export default function RegisterScreen({ navigation, route }: Props) {
           <View style={styles.section}>
             <View style={styles.sectionHeader}>
               <Text style={styles.sectionTitle}>Choose your account type</Text>
-              {partnerMode && (
-                <Text style={styles.helper}>Partner accounts require admin verification.</Text>
+              {requiresOrg && (
+                <Text style={styles.helper}>
+                  Have your organization name, registration number and an HTTPS link to your registration document ready for admin review.
+                </Text>
               )}
             </View>
 
@@ -554,37 +573,22 @@ export default function RegisterScreen({ navigation, route }: Props) {
                   <View style={{ flex: 1 }}>
                     <Text style={styles.partnerInfoTitle}>Commercial Partner Verification</Text>
                     <Text style={styles.partnerInfoSubtitle}>
-                      Official registration ensures your facility or fleet is verified on the Sri Lankan circular ledger.
+                      Provide your registration details and a document link for admin review.
                     </Text>
                   </View>
                 </View>
 
-                <Text style={[styles.fieldLabel, { marginTop: 12 }]}>Organization name</Text>
-                <Controller
-                  control={control}
-                  name="organizationName"
-                  render={({ field: { onChange, onBlur, value } }) => (
-                    <View style={[styles.inputBox, errors.organizationName && styles.inputBoxError]}>
-                      <Ionicons name="business-outline" size={19} color="#9CA3AF" style={styles.inputLeadingIcon} />
-                      <TextInput
-                        ref={organizationRef}
-                        value={value}
-                        onChangeText={onChange}
-                        onBlur={onBlur}
-                        placeholder="Green Collectors Ltd"
-                        placeholderTextColor="#9CA3AF"
-                        textContentType="organizationName"
-                        returnKeyType="done"
-                        accessibilityLabel="Organization name"
-                        onSubmitEditing={nextStep}
-                        style={styles.textInput}
-                      />
-                    </View>
-                  )}
-                />
-                {errors.organizationName && (
-                  <Text style={styles.errorText}>{errors.organizationName.message}</Text>
-                )}
+                {partnerFields.map(name => (
+                  <Controller
+                    key={name}
+                    control={control}
+                    name={name}
+                    render={({ field }) => (
+                      <PartnerField name={name} value={field.value} onChange={field.onChange}
+                        error={errors[name]?.message} />
+                    )}
+                  />
+                ))}
               </View>
             ) : (
               <View style={styles.infoCard}>
@@ -645,12 +649,12 @@ export default function RegisterScreen({ navigation, route }: Props) {
                   </View>
                 )}
 
-                {requiresOrg && (
-                  <View style={styles.reviewItem}>
-                    <Text style={styles.reviewKey}>Organization:</Text>
-                    <Text style={styles.reviewVal}>{watch('organizationName')}</Text>
+                {requiresOrg && partnerFields.map(name => (
+                  <View key={name} style={styles.reviewItem}>
+                    <Text style={styles.reviewKey}>{partnerFieldLabels[name]}</Text>
+                    <Text style={styles.reviewVal} numberOfLines={2}>{watch(name)}</Text>
                   </View>
-                )}
+                ))}
               </View>
             </View>
 
@@ -671,9 +675,19 @@ export default function RegisterScreen({ navigation, route }: Props) {
             title={step === STEPS.length - 1 ? 'Create Account' : 'Continue'}
             onPress={step === STEPS.length - 1 ? () => void handleSubmit(onSubmit)() : nextStep}
             loading={isSubmitting}
+            disabled={google.isLoading}
             accessibilityLabel={step === STEPS.length - 1 ? 'Create Account' : 'Continue'}
             style={styles.primaryButton}
           />
+          {step === 0 && (
+            <>
+              <GoogleSignInButton
+                loading={google.isLoading}
+                onPress={() => google.promptGoogleSignIn(true, selectedRole)}
+              />
+              {!!google.error && <Text accessibilityRole="alert" style={styles.errorText}>{google.error}</Text>}
+            </>
+          )}
           {step > 0 && (
             <Button
               title="Back"

@@ -11,7 +11,8 @@ import {
   Platform,
   ScrollView,
 } from 'react-native';
-import { useAuth } from '../../context/AuthContext';
+import { useAuth } from '../../hooks/useAuth';
+import { enrollmentParams } from '../../navigation/enrollment';
 import { colors } from '../../theme/colors';
 
 const FLEET_TYPES = [
@@ -159,10 +160,11 @@ export default function CollectorLoginScreen({ navigation }: any) {
         {/* Footer Link */}
         <View style={styles.footer}>
           <Text style={styles.footerText}>
-            Want to register a new vehicle?{' '}
+            New collector?{' '}
             <Text
               style={styles.footerLink}
-              onPress={() => navigation?.navigate?.('Register')}
+              accessibilityRole="link"
+              onPress={() => navigation.navigate('Register', enrollmentParams('collector'))}
             >
               Partner Sign Up
             </Text>
